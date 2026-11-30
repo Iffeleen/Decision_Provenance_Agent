@@ -1,9 +1,5 @@
 # Decision Provenance Agent
-## Module 1 — Decision Graph View
-
-**Course:** CSE471 System Analysis and Design  
-**Student ID:** 23301455  
-**Feature:** Module 1 — Decision Graph View  
+## Module 1, Feature 3 — Decision Graph View
 
 ---
 
