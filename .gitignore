@@ -1,0 +1,53 @@
+# ============================================================
+# Decision Provenance Agent — .gitignore
+# ============================================================
+
+# --- Environment / secrets (NEVER commit these) ---
+.env
+*.env
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+parts/
+var/
+sdist/
+wheels/
+.eggs/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+ENV/
+.Python
+
+# --- IDE / editor ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Logs ---
+*.log
+pip-log.txt
+
+# --- Pytest ---
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- OS ---
+desktop.ini

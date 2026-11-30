@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Decision Provenance Agent</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <style>
+    body {
+      background: #f0f2f5;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---- Navbar ---- */
+    .navbar {
+      background: #fff;
+      border-bottom: 1px solid #dee2e6;
+    }
+    .navbar-brand {
+      font-weight: 700;
+      color: #1a1a2e !important;
+      font-size: 1rem;
+    }
+    .navbar-label {
+      font-size: 0.7rem;
+      color: #6c757d;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* ---- Hero ---- */
+    .hero {
+      padding: 4rem 1rem 2.5rem;
+      text-align: center;
+    }
+    .hero-title {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin-bottom: 0.6rem;
+    }
+    .hero-subtitle {
+      font-size: 1.05rem;
+      color: #555;
+      max-width: 520px;
+      margin: 0 auto 0.5rem;
+    }
+    .hero-badge {
+      font-size: 0.72rem;
+      color: #888;
+    }
+
+    /* ---- Feature card ---- */
+    .feature-card {
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 10px;
+      padding: 2rem;
+      text-align: center;
+      transition: box-shadow 0.2s, transform 0.2s;
+      cursor: pointer;
+      text-decoration: none;
+      color: inherit;
+      display: block;
+      max-width: 340px;
+      margin: 0 auto;
+    }
+    .feature-card:hover {
+      box-shadow: 0 6px 24px rgba(66, 133, 244, 0.15);
+      transform: translateY(-2px);
+      color: inherit;
+      text-decoration: none;
+    }
+    .feature-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      background: #e8f0fe;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1.1rem;
+    }
+    .feature-title {
+      font-weight: 700;
+      font-size: 1rem;
+      color: #1a1a2e;
+      margin-bottom: 0.4rem;
+    }
+    .feature-desc {
+      font-size: 0.83rem;
+      color: #666;
+      line-height: 1.5;
+      margin-bottom: 1.2rem;
+    }
+    .feature-btn {
+      background: #4285f4;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.45rem 1.2rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .feature-btn:hover {
+      background: #3367d6;
+      color: #fff;
+    }
+
+    /* ---- Info section ---- */
+    .info-section {
+      max-width: 680px;
+      margin: 2.5rem auto 0;
+      padding: 0 1rem;
+    }
+    .info-section h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin-bottom: 0.9rem;
+      text-align: center;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    @media (max-width: 480px) {
+      .info-grid { grid-template-columns: 1fr; }
+      .hero-title { font-size: 1.5rem; }
+    }
+    .info-item {
+      background: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.6rem;
+    }
+    .info-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      margin-top: 4px;
+    }
+    .info-item-title {
+      font-weight: 600;
+      font-size: 0.82rem;
+      color: #1a1a2e;
+      margin-bottom: 1px;
+    }
+    .info-item-desc {
+      font-size: 0.75rem;
+      color: #777;
+    }
+
+    /* ---- Footer ---- */
+    footer {
+      margin-top: auto;
+      padding: 1.2rem 1rem;
+      text-align: center;
+      font-size: 0.72rem;
+      color: #aaa;
+      border-top: 1px solid #e9ecef;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Navigation -->
+<nav class="navbar px-3 px-md-4">
+
+  <span class="navbar-brand mx-auto">Decision Provenance Agent</span>
+  <span style="width:120px;"></span><!-- spacer to center brand -->
+</nav>
+
+<!-- Hero -->
+<div class="hero">
+  <h1 class="hero-title">Decision Provenance Agent</h1>
+  <p class="hero-subtitle">
+    Track decisions, evidence, and assumptions in one connected place.
+  </p>
+
+</div>
+
+<!-- Main feature card -->
+<div class="container" style="max-width:420px;">
+  <a href="/graph" class="feature-card">
+    <div class="feature-icon">
+      <!-- Simple graph icon (SVG) -->
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none"
+           stroke="#4285f4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+           xmlns="http://www.w3.org/2000/svg">
+        <circle cx="5"  cy="12" r="2"/>
+        <circle cx="19" cy="5"  r="2"/>
+        <circle cx="19" cy="19" r="2"/>
+        <line x1="7"  y1="11" x2="17" y2="6"/>
+        <line x1="7"  y1="13" x2="17" y2="18"/>
+      </svg>
+    </div>
+    <div class="feature-title">Decision Graph View</div>
+    <p class="feature-desc">
+      Explore business decisions and their supporting evidence and
+      assumptions through an interactive connected graph.
+    </p>
+    <span class="feature-btn">Open Graph View →</span>
+  </a>
+</div>
+
+<!-- What you can explore -->
+<div class="info-section">
+  <h2>What you can explore</h2>
+  <div class="info-grid">
+    <div class="info-item">
+      <div class="info-dot" style="background:#4285f4;"></div>
+      <div>
+        <div class="info-item-title">Decisions</div>
+        <div class="info-item-desc">Business decisions with purpose, status, and date</div>
+      </div>
+    </div>
+    <div class="info-item">
+      <div class="info-dot" style="background:#34a853;"></div>
+      <div>
+        <div class="info-item-title">Evidence</div>
+        <div class="info-item-desc">Reports, benchmarks, and research that support each decision</div>
+      </div>
+    </div>
+    <div class="info-item">
+      <div class="info-dot" style="background:#f59e0b;"></div>
+      <div>
+        <div class="info-item-title">Assumptions</div>
+        <div class="info-item-desc">Conditions the decision depends on, with review dates</div>
+      </div>
+    </div>
+    <div class="info-item">
+      <div class="info-dot" style="background:#6c757d;"></div>
+      <div>
+        <div class="info-item-title">Connections</div>
+        <div class="info-item-desc">Visual links showing how evidence and assumptions relate to decisions</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<footer>
+  Decision Provenance Agent
+</footer>
+
+</body>
+</html>
