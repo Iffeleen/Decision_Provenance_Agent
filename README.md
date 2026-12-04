@@ -160,6 +160,183 @@ curl -X POST http://127.0.0.1:1455/api/assumptions -H "Content-Type: application
 
 ![Assumption Capture page](docs/assumptions-page.png)
 
+## Module 1, Feature 4 — Task Management
+
+### What This Feature Does
+
+A decision is only useful if someone acts on it. This feature lets users:
+
+- Pick a decision and **create tasks** for it with task details, the **assigned person** and a **deadline** (past dates are not allowed)
+- See all tasks of a decision, **nearest deadline first**, with a red **Overdue** badge when the deadline has passed and the task is not completed
+- **Update the status** of a task: **Pending → In Progress → Completed** (straight from a dropdown on each task)
+- Filter tasks by status with chips that show the count of each status
+- See each task's **status history** (every change with its time), so we know when work moved forward
+- **Edit** or **delete** a task
+
+### Files
+
+| File | Purpose |
+|------|---------|
+| `backend/app/routes/task_routes.py` | All Task Management API endpoints (blueprint, prefix `/api`) |
+| `backend/app/__init__.py` | Registers the blueprint and serves the page at `/tasks` |
+| `backend/tests/test_task_routes.py` | Automated tests (in-memory MongoDB via mongomock) |
+| `frontend/tasks.html` | Task Management page |
+| `frontend/index.html` | "Task Management" card on the home page |
+
+### How to Open It
+
+1. Follow the Setup Instructions above (install, `.env`, `python seed.py`, `python run.py`).
+2. Open `http://127.0.0.1:1455/login` and sign in.
+3. On the home page click **Open Tasks →**, or go to `http://127.0.0.1:1455/tasks`.
+4. Choose a decision from the dropdown, fill in the task form and click **Save task**.
+
+### Data Model (`tasks` collection)
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `_id` | ObjectId | |
+| `decision_id` | ObjectId | Links to `decisions._id` |
+| `decision_title` | string | Copy of the decision title (used by reports and alerts) |
+| `title` | string | The task (required) |
+| `details` | string | Task details (optional) |
+| `assigned_to` | string | Person responsible (required) |
+| `deadline` | date | Due date (required, not in the past when created) |
+| `status` | string | `pending`, `in_progress` or `completed` (starts as `pending`) |
+| `status_history` | array | `{from, to, changed_at}` for every status change |
+| `created_at`, `updated_at` | date | Set automatically |
+
+### API Endpoints
+
+#### Create a Task
+
+```
+POST /api/tasks
+```
+
+**Body (JSON):**
+```json
+{
+  "decision_id": "6756a1b2c3d4e5f678901234",
+  "title": "Compare prices from three vendors",
+  "details": "Collect quotes and share a comparison sheet with finance",
+  "assigned_to": "Sifat",
+  "deadline": "2026-12-20"
+}
+```
+
+**Response:** `201 Created` with the saved task (`status` starts as `pending`).
+
+**Errors:**
+- `400` — invalid decision ID, empty title or assigned person, deadline not in `YYYY-MM-DD` format, or deadline in the past
+- `404` — decision not found
+
+---
+
+#### List a Decision's Tasks
+
+```
+GET /api/decisions/<decision_id>/tasks
+GET /api/decisions/<decision_id>/tasks?status=pending
+```
+
+**Example response (200 OK):**
+```json
+{
+  "decision": "Adopt Cloud-Based Inventory System",
+  "count": 1,
+  "summary": { "pending": 1, "in_progress": 0, "completed": 0 },
+  "tasks": [
+    {
+      "_id": "6b13272f530ae432db43b7f6",
+      "decision_id": "6756a1b2c3d4e5f678901234",
+      "decision_title": "Adopt Cloud-Based Inventory System",
+      "title": "Compare prices from three vendors",
+      "details": "Collect quotes and share a comparison sheet with finance",
+      "assigned_to": "Sifat",
+      "deadline": "2026-12-20T00:00:00",
+      "status": "pending",
+      "status_history": [{ "from": null, "to": "pending", "changed_at": "2026-12-05T10:00:00" }],
+      "overdue": false
+    }
+  ]
+}
+```
+
+`overdue` is `true` when the deadline has passed and the task is not completed. `summary` always counts all statuses, even when `?status=` filters the list.
+
+**Errors:** `400` invalid ID or unknown status filter, `404` decision not found.
+
+---
+
+#### Update a Task's Status
+
+```
+PATCH /api/tasks/<task_id>/status
+```
+
+```json
+{ "status": "in_progress" }
+```
+
+**Response:** `200 OK` with the updated task; the change is added to `status_history`.
+
+**Errors:** `400` invalid ID or status not one of `pending`, `in_progress`, `completed` · `404` task not found · `409` task already has that status
+
+---
+
+#### Edit a Task
+
+```
+PUT /api/tasks/<task_id>
+```
+
+Send only the fields you want to change: `title`, `details`, `assigned_to`, `deadline`.
+
+**Response:** `200 OK` with the updated task. **Errors:** `400` empty body, empty title/assigned person, bad date format · `404` task not found
+
+---
+
+#### Delete a Task
+
+```
+DELETE /api/tasks/<task_id>
+```
+
+**Response (200 OK):**
+```json
+{ "message": "Task deleted", "_id": "6b13272f530ae432db43b7f6" }
+```
+
+**Errors:** `400` invalid ID, `404` task not found.
+
+### Testing with curl
+
+```bash
+# Create (replace DECISION_ID with an ID printed by seed.py)
+curl -X POST http://127.0.0.1:1455/api/tasks -H "Content-Type: application/json" -d "{\"decision_id\":\"DECISION_ID\",\"title\":\"Compare vendor prices\",\"assigned_to\":\"Sifat\",\"deadline\":\"2027-01-31\"}"
+
+# List (all, then only pending)
+curl http://127.0.0.1:1455/api/decisions/DECISION_ID/tasks
+curl "http://127.0.0.1:1455/api/decisions/DECISION_ID/tasks?status=pending"
+
+# Change status (replace TASK_ID)
+curl -X PATCH http://127.0.0.1:1455/api/tasks/TASK_ID/status -H "Content-Type: application/json" -d "{\"status\":\"in_progress\"}"
+
+# Edit
+curl -X PUT http://127.0.0.1:1455/api/tasks/TASK_ID -H "Content-Type: application/json" -d "{\"assigned_to\":\"Pritam\"}"
+
+# Delete
+curl -X DELETE http://127.0.0.1:1455/api/tasks/TASK_ID
+```
+
+### Automated Tests
+
+```bash
+# From backend/
+pip install mongomock
+python -m unittest tests/test_task_routes.py
+```
+
 ## Module 1, Feature 3 — Decision Graph View
 
 ---

@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // Not logged in? Go to the login page first.
+        if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+    </script>
+    <title>Task Management — Decision Provenance Agent</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+
+        :root {
+            --bg: #e4e8ee;
+            --shadow-dark: #c3c9d2;
+            --shadow-light: #ffffff;
+            --text: #2b3546;
+            --muted: #566173;
+            --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+            --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+            --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+            --ok: #246e42;
+            --warn: #8a5d06;
+            --err: #a62d39;
+            --tab-1: #2a7a52;
+            --tab-2: #6a3d8f;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--tab-2);
+            outline-offset: 3px;
+        }
+
+        header {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 28px 24px 8px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            margin: 0;
+            flex: 1;
+        }
+
+        .back {
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            box-shadow: var(--raised-sm);
+            color: var(--muted);
+        }
+
+        .picker {
+            max-width: 1180px;
+            margin: 16px auto 0;
+            padding: 0 24px;
+        }
+
+        .picker-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 20px;
+            border-radius: 18px;
+            box-shadow: var(--raised);
+        }
+
+        .picker label {
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .picker select {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        main {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            position: relative;
+            border-radius: 20px;
+            box-shadow: var(--raised);
+            padding: 24px 76px 24px 24px;
+        }
+
+        .tab {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 52px;
+            border-radius: 0 20px 20px 0;
+            display: flex;
+            justify-content: center;
+            padding-top: 16px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .card-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            box-shadow: var(--raised-sm);
+            font-size: 22px;
+        }
+
+        .card h2 {
+            font-size: 17px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .card .hint {
+            color: var(--muted);
+            margin: 0 0 18px;
+            font-size: 14px;
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field>label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        input[type=text],
+        input[type=date],
+        textarea,
+        select {
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            padding: 11px 14px;
+            background: var(--bg);
+            box-shadow: var(--inset);
+            color: var(--text);
+            font: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 76px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 14px;
+            padding: 11px 20px;
+            background: var(--bg);
+            box-shadow: var(--raised-sm);
+            color: var(--tab-1);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:active {
+            box-shadow: var(--inset);
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .msg {
+            margin-top: 12px;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        .msg.ok {
+            color: var(--ok);
+        }
+
+        .msg.err {
+            color: var(--err);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c);
+            box-shadow: var(--inset);
+        }
+
+        .list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 12px;
+        }
+
+        .item {
+            padding: 12px 14px;
+            border-radius: 14px;
+            box-shadow: var(--raised-sm);
+        }
+
+        .item .title {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .item .desc {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 4px 0 0;
+            overflow-wrap: anywhere;
+        }
+
+        .item .meta {
+            font-size: 13px;
+            color: var(--muted);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .empty {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .btn.small {
+            padding: 6px 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .btn.small.danger {
+            color: var(--err);
+        }
+
+        .btn.plain {
+            color: var(--muted);
+        }
+
+        /* ---- Task Management additions ---- */
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        @media (max-width: 520px) {
+            .row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .chip {
+            border: none;
+            border-radius: 999px;
+            padding: 6px 12px;
+            background: var(--bg);
+            box-shadow: var(--raised-sm);
+            color: var(--muted);
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .chip[aria-pressed=true] {
+            box-shadow: var(--inset);
+            color: var(--tab-2);
+        }
+
+        .status-select {
+            width: auto;
+            padding: 5px 10px;
+            font-size: 13px;
+            border-radius: 10px;
+        }
+
+        .history {
+            margin-top: 8px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .history summary {
+            cursor: pointer;
+        }
+
+        .history ol {
+            margin: 6px 0 0;
+            padding-left: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Task management</h1>
+        <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+    </header>
+
+    <section class="picker" aria-label="Choose a decision">
+        <div class="picker-inner">
+            <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+            <select id="decision-select">
+                <option value="">Choose a decision…</option>
+            </select>
+            <a class="back" href="/intake"><i class="ti ti-plus" aria-hidden="true"></i> New decision</a>
+        </div>
+    </section>
+
+    <main>
+        <!-- 1. Add or edit a task -->
+        <section class="card" aria-labelledby="add-title">
+            <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-clipboard-plus" aria-hidden="true"></i></div>
+                <h2 id="add-title">Add a task</h2>
+            </div>
+            <p class="hint">What needs to be done for this decision, by whom, and by when?</p>
+
+            <form id="task-form" novalidate>
+                <div class="field">
+                    <label for="title">Task</label>
+                    <input type="text" id="title" maxlength="200" placeholder="Compare prices from three vendors" required>
+                </div>
+                <div class="field">
+                    <label for="details">Task details</label>
+                    <textarea id="details" maxlength="2000"
+                        placeholder="Collect quotes and share a comparison sheet with finance"></textarea>
+                </div>
+                <div class="row">
+                    <div class="field">
+                        <label for="assigned_to">Assigned to</label>
+                        <input type="text" id="assigned_to" maxlength="100" placeholder="Person's name" required>
+                    </div>
+                    <div class="field">
+                        <label for="deadline">Deadline</label>
+                        <input type="date" id="deadline" required>
+                    </div>
+                </div>
+                <button class="btn" type="submit" id="save-btn" disabled><i class="ti ti-device-floppy"
+                        aria-hidden="true"></i> <span id="save-label">Save task</span></button>
+                <button class="btn plain" type="button" id="cancel-btn" hidden>Cancel</button>
+                <div class="msg" id="form-msg" role="status"></div>
+            </form>
+        </section>
+
+        <!-- 2. Tasks of the chosen decision -->
+        <section class="card" aria-labelledby="list-title">
+            <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-checklist" aria-hidden="true"></i></div>
+                <h2 id="list-title">Tasks</h2>
+            </div>
+            <p class="hint" id="list-hint">Choose a decision to see its tasks.</p>
+            <div class="filters" id="filters" hidden></div>
+            <ul class="list" id="task-list"></ul>
+        </section>
+    </main>
+
+    <script>
+        const API = '/api';  // same server that serves this page
+        const LABELS = { pending: 'Pending', in_progress: 'In Progress', completed: 'Completed' };
+        const COLORS = { pending: 'var(--warn)', in_progress: 'var(--tab-2)', completed: 'var(--ok)' };
+        let currentId = '';
+        let editingId = '';   // set while editing a task
+        let filter = '';      // '' = all statuses
+        let loaded = [];      // tasks shown in the list
+        const $ = (id) => document.getElementById(id);
+
+        // Stops user text from being run as HTML
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (c) =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        async function api(path, options) {
+            try {
+                const res = await fetch(API + path, options);
+                const body = await res.json().catch(() => ({}));
+                return { ok: res.ok, body };
+            } catch {
+                return { ok: false, body: { error: 'Cannot reach the server. Is it running?' } };
+            }
+        }
+
+        // MongoDB gives times in UTC; show them in the user's local time
+        function localTime(iso) {
+            const hasZone = /Z$|[+-]\d\d:\d\d$/.test(iso);
+            return new Date(hasZone ? iso : iso + 'Z').toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+        }
+
+        function sendJson(method, body) {
+            return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+        }
+
+        function setMsg(text, ok) {
+            $('form-msg').textContent = text;
+            $('form-msg').className = 'msg ' + (ok ? 'ok' : 'err');
+        }
+
+        async function loadDecisions() {
+            const { ok, body } = await api('/decisions');
+            if (!ok) { $('list-hint').textContent = body.error || 'Could not load decisions'; return; }
+            $('decision-select').innerHTML = '<option value="">Choose a decision…</option>' +
+                body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+        }
+
+        // Status counts as clickable filter chips: All · Pending · In Progress · Completed
+        function renderFilters(summary) {
+            const total = Object.values(summary).reduce((a, b) => a + b, 0);
+            const chips = [['', 'All', total], ...Object.keys(LABELS).map((s) => [s, LABELS[s], summary[s]])];
+            $('filters').innerHTML = chips.map(([value, label, n]) =>
+                `<button class="chip" type="button" data-filter="${value}" aria-pressed="${value === filter}">${label} (${n})</button>`).join('');
+            $('filters').hidden = false;
+        }
+
+        async function loadTasks() {
+            const list = $('task-list');
+            list.innerHTML = '';
+            if (!currentId) {
+                $('list-hint').textContent = 'Choose a decision to see its tasks.';
+                $('filters').hidden = true;
+                return;
+            }
+            const query = filter ? `?status=${filter}` : '';
+            const { ok, body } = await api(`/decisions/${currentId}/tasks${query}`);
+            if (!ok) { $('list-hint').textContent = body.error || 'Could not load tasks'; return; }
+            renderFilters(body.summary);
+            $('list-hint').textContent = body.count
+                ? `${body.count} task(s), nearest deadline first.`
+                : (filter ? `No ${LABELS[filter].toLowerCase()} tasks.` : 'No tasks yet. Add the first one.');
+
+            loaded = body.tasks;
+            list.innerHTML = body.tasks.map((t) => {
+                const overdue = t.overdue
+                    ? '<span class="badge" style="--c:var(--err)"><i class="ti ti-alarm" aria-hidden="true"></i>Overdue</span>' : '';
+                const options = Object.keys(LABELS).map((s) =>
+                    `<option value="${s}" ${s === t.status ? 'selected' : ''}>${LABELS[s]}</option>`).join('');
+                const history = t.status_history.map((h) =>
+                    `<li>${h.from ? `${esc(LABELS[h.from])} → ` : 'Created as '}${esc(LABELS[h.to])} · ${esc(localTime(h.changed_at))}</li>`).join('');
+                return `<li class="item">
+      <div class="title">${esc(t.title)}</div>
+      ${t.details ? `<p class="desc">${esc(t.details)}</p>` : ''}
+      <div class="meta">
+        <span class="badge" style="--c:${COLORS[t.status]}">${LABELS[t.status]}</span>
+        ${overdue}
+        <span><i class="ti ti-user" aria-hidden="true"></i> ${esc(t.assigned_to)}</span>
+        <span><i class="ti ti-calendar" aria-hidden="true"></i> Due ${esc(t.deadline.slice(0, 10))}</span>
+      </div>
+      <div class="meta">
+        <select class="status-select" id="status-${esc(t._id)}" data-status="${esc(t._id)}" aria-label="Change status">${options}</select>
+        <span class="actions">
+          <button class="btn small" type="button" data-edit="${esc(t._id)}"><i class="ti ti-pencil" aria-hidden="true"></i> Edit</button>
+          <button class="btn small danger" type="button" data-delete="${esc(t._id)}"><i class="ti ti-trash" aria-hidden="true"></i> Delete</button>
+        </span>
+      </div>
+      <details class="history"><summary>Status history (${t.status_history.length})</summary><ol>${history}</ol></details>
+    </li>`;
+            }).join('');
+        }
+
+        // Switch the left form between "add" and "edit" mode
+        function setEditing(t) {
+            editingId = t ? t._id : '';
+            $('title').value = t ? t.title : '';
+            $('details').value = t ? (t.details || '') : '';
+            $('assigned_to').value = t ? t.assigned_to : '';
+            $('deadline').value = t ? t.deadline.slice(0, 10) : '';
+            $('cancel-btn').hidden = !t;
+            $('add-title').textContent = t ? 'Edit task' : 'Add a task';
+            $('save-label').textContent = t ? 'Update task' : 'Save task';
+        }
+
+        $('cancel-btn').addEventListener('click', () => { setEditing(null); setMsg('', true); });
+
+        $('filters').addEventListener('click', (e) => {
+            const chip = e.target.closest('[data-filter]');
+            if (!chip) return;
+            filter = chip.dataset.filter;
+            loadTasks();
+        });
+
+        // Changing the dropdown on a task updates its status straight away
+        $('task-list').addEventListener('change', async (e) => {
+            const select = e.target.closest('[data-status]');
+            if (!select) return;
+            const { ok, body } = await api(`/tasks/${select.dataset.status}/status`, sendJson('PATCH', { status: select.value }));
+            setMsg(ok ? `Status changed to ${LABELS[select.value]}.` : (body.error || 'Could not change status'), ok);
+            loadTasks();
+        });
+
+        // One click handler for every Edit and Delete button in the list
+        $('task-list').addEventListener('click', async (e) => {
+            const editBtn = e.target.closest('[data-edit]');
+            const deleteBtn = e.target.closest('[data-delete]');
+            if (editBtn) {
+                setEditing(loaded.find((t) => t._id === editBtn.dataset.edit));
+                setMsg('', true);
+                $('title').focus();
+            }
+            if (deleteBtn && confirm('Delete this task?')) {
+                const { ok, body } = await api(`/tasks/${deleteBtn.dataset.delete}`, { method: 'DELETE' });
+                if (deleteBtn.dataset.delete === editingId) setEditing(null);
+                setMsg(ok ? 'Task deleted.' : (body.error || 'Could not delete'), ok);
+                loadTasks();
+            }
+        });
+
+        $('decision-select').addEventListener('change', (e) => {
+            currentId = e.target.value;
+            filter = '';
+            $('save-btn').disabled = !currentId;
+            setEditing(null);
+            setMsg('', true);
+            loadTasks();
+        });
+
+        $('task-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fields = {
+                title: $('title').value,
+                details: $('details').value,
+                assigned_to: $('assigned_to').value,
+                deadline: $('deadline').value,
+            };
+            // Editing: PUT to /tasks/<id>. Adding: POST to /tasks.
+            const { ok, body } = editingId
+                ? await api(`/tasks/${editingId}`, sendJson('PUT', fields))
+                : await api('/tasks', sendJson('POST', { ...fields, decision_id: currentId }));
+            if (!ok) { setMsg(body.error || 'Could not save', false); return; }
+            setMsg(editingId ? 'Task updated.' : 'Task saved.', true);
+            setEditing(null);
+            loadTasks();
+        });
+
+        $('deadline').min = new Date().toISOString().slice(0, 10);  // no past dates in the picker
+        loadDecisions();
+    </script>
+</body>
+
+</html>
