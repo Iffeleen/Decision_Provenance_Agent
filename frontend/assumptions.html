@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // Not logged in? Go to the login page first.
+        if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+    </script>
+    <title>Assumption Capture — Decision Provenance Agent</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+    <style>
+        :root {
+            --bg: #e4e8ee;
+            --shadow-dark: #c3c9d2;
+            --shadow-light: #ffffff;
+            --text: #2b3546;
+            --muted: #566173;
+            --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+            --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+            --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+            --ok: #246e42;
+            --warn: #8a5d06;
+            --err: #a62d39;
+            --tab-1: #8a5d06;
+            --tab-2: #2f5a99;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--tab-2);
+            outline-offset: 3px;
+        }
+
+        header {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 28px 24px 8px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            margin: 0;
+            flex: 1;
+        }
+
+        .back {
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            box-shadow: var(--raised-sm);
+            color: var(--muted);
+        }
+
+        .picker {
+            max-width: 1180px;
+            margin: 16px auto 0;
+            padding: 0 24px;
+        }
+
+        .picker-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 20px;
+            border-radius: 18px;
+            box-shadow: var(--raised);
+        }
+
+        .picker label {
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .picker select {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        main {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            position: relative;
+            border-radius: 20px;
+            box-shadow: var(--raised);
+            padding: 24px 76px 24px 24px;
+        }
+
+        .tab {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 52px;
+            border-radius: 0 20px 20px 0;
+            display: flex;
+            justify-content: center;
+            padding-top: 16px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .card-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            box-shadow: var(--raised-sm);
+            font-size: 22px;
+        }
+
+        .card h2 {
+            font-size: 17px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .card .hint {
+            color: var(--muted);
+            margin: 0 0 18px;
+            font-size: 14px;
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field>label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        input[type=text],
+        input[type=date],
+        textarea,
+        select {
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            padding: 11px 14px;
+            background: var(--bg);
+            box-shadow: var(--inset);
+            color: var(--text);
+            font: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 76px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 14px;
+            padding: 11px 20px;
+            background: var(--bg);
+            box-shadow: var(--raised-sm);
+            color: var(--tab-1);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:active {
+            box-shadow: var(--inset);
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .msg {
+            margin-top: 12px;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        .msg.ok {
+            color: var(--ok);
+        }
+
+        .msg.err {
+            color: var(--err);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c);
+            box-shadow: var(--inset);
+        }
+
+        .list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 12px;
+        }
+
+        .item {
+            padding: 12px 14px;
+            border-radius: 14px;
+            box-shadow: var(--raised-sm);
+        }
+
+        .item .title {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .item .desc {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 4px 0 0;
+            overflow-wrap: anywhere;
+        }
+
+        .item .meta {
+            font-size: 13px;
+            color: var(--muted);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .empty {
+            color: var(--muted);
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Assumption capture</h1>
+        <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+    </header>
+
+    <section class="picker" aria-label="Choose a decision">
+        <div class="picker-inner">
+            <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+            <select id="decision-select">
+                <option value="">Choose a decision…</option>
+            </select>
+        </div>
+    </section>
+
+    <main>
+        <!-- 1. Add an assumption -->
+        <section class="card" aria-labelledby="add-title">
+            <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-bulb" aria-hidden="true"></i></div>
+                <h2 id="add-title">Add an assumption</h2>
+            </div>
+            <p class="hint">What are we taking for granted? Add a date to check it again.</p>
+
+            <form id="assumption-form" novalidate>
+                <div class="field">
+                    <label for="title">Assumption</label>
+                    <input type="text" id="title" maxlength="200" placeholder="Market demand will grow by 20%" required>
+                </div>
+                <div class="field">
+                    <label for="description">Supporting information</label>
+                    <textarea id="description" maxlength="2000"
+                        placeholder="Based on last year's sales report"></textarea>
+                </div>
+                <div class="field">
+                    <label for="review_date">Review date</label>
+                    <input type="date" id="review_date" required>
+                </div>
+                <button class="btn" type="submit" disabled><i class="ti ti-device-floppy" aria-hidden="true"></i> Save
+                    assumption</button>
+                <div class="msg" id="form-msg" role="status"></div>
+            </form>
+        </section>
+
+        <!-- 2. Assumptions of the chosen decision -->
+        <section class="card" aria-labelledby="list-title">
+            <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-list-check" aria-hidden="true"></i>
+                </div>
+                <h2 id="list-title">Assumptions</h2>
+            </div>
+            <p class="hint" id="list-hint">Choose a decision to see its assumptions.</p>
+            <ul class="list" id="assumption-list"></ul>
+        </section>
+    </main>
+
+    <script>
+        const API = '/api';  // same server that serves this page
+        let currentId = '';
+        const $ = (id) => document.getElementById(id);
+
+        // Stops user text from being run as HTML
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (c) =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        async function api(path, options) {
+            try {
+                const res = await fetch(API + path, options);
+                const body = await res.json().catch(() => ({}));
+                return { ok: res.ok, body };
+            } catch {
+                return { ok: false, body: { error: 'Cannot reach the server. Is it running?' } };
+            }
+        }
+
+        function setMsg(text, ok) {
+            $('form-msg').textContent = text;
+            $('form-msg').className = 'msg ' + (ok ? 'ok' : 'err');
+        }
+
+        async function loadDecisions() {
+            const { ok, body } = await api('/decisions');
+            if (!ok) { $('list-hint').textContent = body.error || 'Could not load decisions'; return; }
+            $('decision-select').innerHTML = '<option value="">Choose a decision…</option>' +
+                body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+        }
+
+        async function loadAssumptions() {
+            const list = $('assumption-list');
+            list.innerHTML = '';
+            if (!currentId) { $('list-hint').textContent = 'Choose a decision to see its assumptions.'; return; }
+
+            const { ok, body } = await api(`/decisions/${currentId}/assumptions`);
+            if (!ok) { $('list-hint').textContent = body.error || 'Could not load assumptions'; return; }
+            $('list-hint').textContent = body.count ? `${body.count} assumption(s), soonest review first.` : 'No assumptions yet. Add the first one.';
+
+            list.innerHTML = body.assumptions.map((a) => {
+                const due = a.review_due
+                    ? '<span class="badge" style="--c:var(--err)"><i class="ti ti-alarm" aria-hidden="true"></i>Review due</span>'
+                    : '<span class="badge" style="--c:var(--ok)"><i class="ti ti-calendar" aria-hidden="true"></i>Upcoming</span>';
+                return `<li class="item">
+      <div class="title">${esc(a.title)}</div>
+      ${a.description ? `<p class="desc">${esc(a.description)}</p>` : ''}
+      <div class="meta">
+        ${due}
+        <span>Review on ${esc(a.review_date.slice(0, 10))}</span>
+        <span class="badge" style="--c:var(--muted)">${esc(a.status)}</span>
+      </div>
+    </li>`;
+            }).join('');
+        }
+
+        $('decision-select').addEventListener('change', (e) => {
+            currentId = e.target.value;
+            document.querySelector('#assumption-form button').disabled = !currentId;
+            setMsg('', true);
+            loadAssumptions();
+        });
+
+        $('assumption-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const { ok, body } = await api('/assumptions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    decision_id: currentId,
+                    title: $('title').value,
+                    description: $('description').value,
+                    review_date: $('review_date').value,
+                }),
+            });
+            if (!ok) { setMsg(body.error || 'Could not save', false); return; }
+            setMsg('Assumption saved.', true);
+            e.target.reset();
+            loadAssumptions();
+        });
+
+        $('review_date').min = new Date().toISOString().slice(0, 10);  // no past dates in the picker
+        loadDecisions();
+    </script>
+</body>
+
+</html>

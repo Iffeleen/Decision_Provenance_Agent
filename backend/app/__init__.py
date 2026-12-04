@@ -33,6 +33,10 @@ def create_app():
     app.register_blueprint(decision_bp)
     app.register_blueprint(evidence_bp)
     app.register_blueprint(risk_bp)
+    
+    # Eshika: assumption capture
+    from .routes.assumption_routes import assumption_bp
+    app.register_blueprint(assumption_bp)
 
     # Serve the frontend from the root URL so http://127.0.0.1:1455/ shows the UI
     frontend_dir = os.path.abspath(
@@ -62,5 +66,10 @@ def create_app():
         if not os.path.isdir(frontend_dir):
             return jsonify({'message': 'Frontend directory not found.'}), 200
         return send_from_directory(frontend_dir, 'login.html')
+    @app.route('/assumptions')
+    def serve_assumptions():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'assumptions.html')
 
     return app
