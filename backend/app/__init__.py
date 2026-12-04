@@ -38,6 +38,10 @@ def create_app():
     from .routes.assumption_routes import assumption_bp
     app.register_blueprint(assumption_bp)
 
+    # Sifat: task management
+    from .routes.task_routes import task_bp
+    app.register_blueprint(task_bp)
+
     # Serve the frontend from the root URL so http://127.0.0.1:1455/ shows the UI
     frontend_dir = os.path.abspath(
         os.path.join(os.path.dirname(__file__), '..', '..', 'frontend')
@@ -71,5 +75,11 @@ def create_app():
         if not os.path.isdir(frontend_dir):
             return jsonify({'message': 'Frontend directory not found.'}), 200
         return send_from_directory(frontend_dir, 'assumptions.html')
+
+    @app.route('/tasks')
+    def serve_tasks():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'tasks.html')
 
     return app
