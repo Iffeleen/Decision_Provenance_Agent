@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Not logged in? Go to the login page first.
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
   <title>Decision Provenance Agent</title>
 
   <!-- Bootstrap 5 -->
@@ -182,7 +186,8 @@
 <nav class="navbar px-3 px-md-4">
 
   <span class="navbar-brand mx-auto">Decision Provenance Agent</span>
-  <span style="width:120px;"></span><!-- spacer to center brand -->
+  <button type="button" class="btn btn-outline-secondary btn-sm" style="width:120px;"
+          onclick="sessionStorage.removeItem('dpa_user'); location.replace('/login');">Log out</button>
 </nav>
 
 <!-- Hero -->
@@ -215,6 +220,24 @@
       assumptions through an interactive connected graph.
     </p>
     <span class="feature-btn">Open Graph View →</span>
+  </a>
+  <a href="/intake" class="feature-card" style="margin-top:20px;">
+    <div class="feature-icon">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none"
+           stroke="#4285f4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+           xmlns="http://www.w3.org/2000/svg">
+        <path d="M14 3v4a1 1 0 0 0 1 1h4"/>
+        <path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/>
+        <line x1="12" y1="11" x2="12" y2="17"/>
+        <line x1="9" y1="14" x2="15" y2="14"/>
+      </svg>
+    </div>
+    <div class="feature-title">Decision Intake &amp; Evidence</div>
+    <p class="feature-desc">
+      Log a new decision, attach supporting files, and check its
+      market risk.
+    </p>
+    <span class="feature-btn">Open Intake →</span>
   </a>
 </div>
 

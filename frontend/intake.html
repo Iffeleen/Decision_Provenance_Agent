@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Not logged in? Go to the login page first.
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>Decision Intake &amp; Evidence — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    :root {
+      --bg: #e4e8ee;
+      --shadow-dark: #c3c9d2;
+      --shadow-light: #ffffff;
+      --text: #2b3546;
+      --muted: #566173;
+      --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+      --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+      --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+      --low: #246e42;  --medium: #8a5d06;  --high: #a94a18;  --critical: #a62d39;
+      --tab-1: #a65810; --tab-2: #1c7067; --tab-3: #2f5a99;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px; line-height: 1.5;
+    }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--tab-3); outline-offset: 3px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    header { max-width: 1180px; margin: 0 auto; padding: 28px 24px 8px; display: flex; align-items: center; gap: 16px; }
+    header h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; }
+    .back { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 12px; box-shadow: var(--raised-sm); color: var(--muted); }
+
+    .picker { max-width: 1180px; margin: 16px auto 0; padding: 0 24px; }
+    .picker-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 18px; box-shadow: var(--raised); }
+    .picker label { font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+    .picker select { flex: 1; min-width: 220px; }
+    #selected-summary { display: flex; align-items: center; gap: 10px; color: var(--muted); flex-wrap: wrap; }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+    .column { display: grid; gap: 28px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+    .card { position: relative; border-radius: 20px; box-shadow: var(--raised); padding: 24px 76px 24px 24px; }
+    .tab { position: absolute; top: 0; right: 0; bottom: 0; width: 52px; border-radius: 0 20px 20px 0; display: flex; justify-content: center; padding-top: 16px; color: #fff; font-size: 18px; font-weight: 600; }
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+    .card-icon { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--raised-sm); font-size: 22px; }
+    .card h2 { font-size: 17px; font-weight: 600; margin: 0; }
+    .card .hint { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+
+    .field { margin-bottom: 14px; }
+    .field > label, .field > .label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    input[type=text], input[type=date], textarea, select {
+      width: 100%; border: none; border-radius: 12px; padding: 11px 14px; background: var(--bg);
+      box-shadow: var(--inset); color: var(--text); font: inherit;
+    }
+    textarea { resize: vertical; min-height: 76px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+    .field-error { display: block; color: var(--critical); font-size: 13px; margin-top: 4px; min-height: 0; }
+
+    .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 520px) { .chips { grid-template-columns: repeat(2, 1fr); } }
+    .chip input { position: absolute; opacity: 0; pointer-events: none; }
+    .chip span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 14px; box-shadow: var(--raised-sm); cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); border: 2px solid transparent; }
+    .chip i { font-size: 20px; }
+    .chip input:checked + span { box-shadow: var(--inset); color: var(--c); border-color: var(--c); }
+    .chip input:focus-visible + span { outline: 2px solid var(--tab-3); outline-offset: 2px; }
+
+    .btn { border: none; border-radius: 14px; padding: 11px 20px; background: var(--bg); box-shadow: var(--raised-sm); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+    .btn:active { box-shadow: var(--inset); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: var(--raised-sm); }
+    .btn.primary { color: var(--accent); }
+    .btn.icon { padding: 8px; border-radius: 10px; }
+
+    .msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
+    .msg.ok { color: var(--low); }
+    .msg.err { color: var(--critical); }
+
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--c); box-shadow: var(--inset); }
+
+    .dropzone { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 14px; box-shadow: var(--inset); cursor: pointer; color: var(--muted); }
+    .dropzone i { font-size: 26px; color: var(--tab-2); }
+    .dropzone:focus-within { outline: 2px solid var(--tab-3); outline-offset: 3px; }
+
+    .list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+    .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; box-shadow: var(--raised-sm); }
+    .item .file-icon { font-size: 26px; color: var(--tab-2); }
+    .item .body { flex: 1; min-width: 0; }
+    .item .title { font-weight: 600; overflow-wrap: anywhere; }
+    .item .meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 2px; }
+    .empty { color: var(--muted); font-size: 14px; margin-top: 16px; }
+
+    .risk-result { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
+    .stat { flex: 1; min-width: 110px; padding: 12px 14px; border-radius: 14px; box-shadow: var(--inset); }
+    .stat .k { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat .v { font-size: 18px; font-weight: 600; }
+    .chart-box { margin-top: 18px; padding: 14px; border-radius: 14px; box-shadow: var(--inset); height: 240px; }
+    .source { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Decision intake &amp; evidence</h1>
+  <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+</header>
+
+<section class="picker" aria-label="Choose a decision">
+  <div class="picker-inner">
+    <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Working on</label>
+    <select id="decision-select">
+      <option value="">Choose a decision…</option>
+    </select>
+    <div id="selected-summary" aria-live="polite"></div>
+  </div>
+</section>
+
+<main>
+  <div class="column">
+    <!-- 1. New decision -->
+    <section class="card" style="--accent: var(--tab-1)" aria-labelledby="new-title">
+      <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
+      <div class="card-head">
+        <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-file-plus" aria-hidden="true"></i></div>
+        <h2 id="new-title">New decision</h2>
+      </div>
+      <p class="hint">Record what is being decided, why, and how important it is.</p>
+
+      <form id="decision-form" novalidate>
+        <div class="field">
+          <label for="title">Title</label>
+          <input type="text" id="title" name="title" maxlength="200" placeholder="Adopt cloud-based inventory system">
+          <small class="field-error" data-for="title"></small>
+        </div>
+        <div class="field">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" maxlength="2000" placeholder="What exactly is being decided?"></textarea>
+          <small class="field-error" data-for="description"></small>
+        </div>
+        <div class="field">
+          <label for="purpose">Purpose</label>
+          <textarea id="purpose" name="purpose" maxlength="2000" placeholder="Why does this matter? What problem does it solve?"></textarea>
+          <small class="field-error" data-for="purpose"></small>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="proposed_by">Proposed by</label>
+            <input type="text" id="proposed_by" name="proposed_by" maxlength="100" placeholder="Operations Manager">
+            <small class="field-error" data-for="proposed_by"></small>
+          </div>
+          <div class="field">
+            <label for="decision_date">Decision date</label>
+            <input type="date" id="decision_date" name="decision_date">
+            <small class="field-error" data-for="decision_date"></small>
+          </div>
+        </div>
+        <fieldset class="field" style="border:none;padding:0;margin:0 0 14px;">
+          <legend class="label" style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px;">Importance</legend>
+          <div class="chips" id="importance-chips"></div>
+          <small class="field-error" data-for="importance"></small>
+        </fieldset>
+        <button class="btn primary" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save decision</button>
+        <div class="msg" id="decision-msg" role="status"></div>
+      </form>
+    </section>
+  </div>
+
+  <div class="column">
+    <!-- 2. Evidence -->
+    <section class="card" style="--accent: var(--tab-2)" aria-labelledby="ev-title">
+      <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
+      <div class="card-head">
+        <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-paperclip" aria-hidden="true"></i></div>
+        <h2 id="ev-title">Evidence</h2>
+      </div>
+      <p class="hint">Attach files that support the chosen decision. PDF and TXT files are checked against the decision's own words.</p>
+
+      <form id="evidence-form" novalidate>
+        <div class="field">
+          <label class="dropzone" for="file">
+            <i class="ti ti-cloud-upload" aria-hidden="true"></i>
+            <span id="file-label">Choose a file (PDF, TXT, PNG, JPG, XLSX, CSV · max 10 MB)</span>
+          </label>
+          <input class="sr-only" type="file" id="file" name="file" accept=".pdf,.txt,.png,.jpg,.jpeg,.xlsx,.csv">
+        </div>
+        <div class="field">
+          <label for="ev-title-input">Title (optional)</label>
+          <input type="text" id="ev-title-input" name="title" maxlength="200" placeholder="Defaults to the file name">
+        </div>
+        <div class="field">
+          <label for="ev-desc">Description (optional)</label>
+          <textarea id="ev-desc" name="description" maxlength="1000" placeholder="What does this file show?"></textarea>
+        </div>
+        <button class="btn primary" type="submit" disabled><i class="ti ti-upload" aria-hidden="true"></i> Upload</button>
+        <div class="msg" id="evidence-msg" role="status"></div>
+      </form>
+
+      <ul class="list" id="evidence-list" aria-label="Evidence for this decision"></ul>
+      <p class="empty" id="evidence-empty">Choose a decision to see its evidence.</p>
+    </section>
+
+    <!-- 3. Auto risk -->
+    <section class="card" style="--accent: var(--tab-3)" aria-labelledby="risk-title">
+      <div class="tab" style="background: var(--tab-3)" aria-hidden="true">3</div>
+      <div class="card-head">
+        <div class="card-icon" style="color: var(--tab-3)"><i class="ti ti-chart-line" aria-hidden="true"></i></div>
+        <h2 id="risk-title">Auto risk</h2>
+      </div>
+      <p class="hint">Measure how much the currency this decision depends on has moved recently.</p>
+
+      <form id="risk-form" novalidate>
+        <div class="row" style="grid-template-columns: 1fr 1fr 1fr;">
+          <div class="field">
+            <label for="base">Pay in</label>
+            <select id="base" name="base"></select>
+          </div>
+          <div class="field">
+            <label for="quote">Against</label>
+            <select id="quote" name="quote"></select>
+          </div>
+          <div class="field">
+            <label for="days">Period</label>
+            <select id="days" name="days">
+              <option value="7">7 days</option>
+              <option value="30" selected>30 days</option>
+              <option value="60">60 days</option>
+              <option value="90">90 days</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn primary" type="submit" disabled><i class="ti ti-activity" aria-hidden="true"></i> Check risk</button>
+        <div class="msg" id="risk-msg" role="status"></div>
+      </form>
+
+      <div id="risk-output" hidden>
+        <div class="risk-result">
+          <div class="stat"><div class="k">Risk level</div><div class="v" id="risk-level"></div></div>
+          <div class="stat"><div class="k">Volatility</div><div class="v" id="risk-vol"></div></div>
+          <div class="stat"><div class="k">Change</div><div class="v" id="risk-change"></div></div>
+        </div>
+        <div class="chart-box"><canvas id="risk-chart" aria-label="Exchange rate over the period" role="img"></canvas></div>
+        <p class="source" id="risk-source"></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const API = '/api';  // same server that serves this page, so any port works
+
+const IMPORTANCE = {
+  low:      { label: 'Low',      icon: 'ti-feather',        color: 'var(--low)' },
+  medium:   { label: 'Medium',   icon: 'ti-gauge',          color: 'var(--medium)' },
+  high:     { label: 'High',     icon: 'ti-alert-triangle', color: 'var(--high)' },
+  critical: { label: 'Critical', icon: 'ti-flame',          color: 'var(--critical)' },
+};
+const RELEVANCE = {
+  relevant:           { label: 'Relevant',           icon: 'ti-circle-check', color: 'var(--low)' },
+  possibly_unrelated: { label: 'Possibly unrelated', icon: 'ti-help-circle',  color: 'var(--medium)' },
+  not_checked:        { label: 'Not checked',        icon: 'ti-minus',        color: 'var(--muted)' },
+};
+const RISK = {
+  low:    { label: 'Low',    color: '#246e42' },
+  medium: { label: 'Medium', color: '#8a5d06' },
+  high:   { label: 'High',   color: '#a62d39' },
+};
+const FILE_ICONS = {
+  pdf: 'ti-file-type-pdf', txt: 'ti-file-text', csv: 'ti-file-spreadsheet', xlsx: 'ti-file-spreadsheet',
+  png: 'ti-photo', jpg: 'ti-photo', jpeg: 'ti-photo',
+};
+const CURRENCIES = ['USD', 'EUR', 'GBP', 'JPY', 'INR', 'CNY', 'AUD', 'CAD', 'CHF'];
+
+let currentId = '';
+let chart = null;
+const $ = (id) => document.getElementById(id);
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function api(path, options) {
+  try {
+    const res = await fetch(API + path, options);
+    const body = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, body };
+  } catch {
+    return { ok: false, status: 0, body: { error: 'Cannot reach the server. Is it running?' } };
+  }
+}
+
+function badge(info, extra = '') {
+  return `<span class="badge" style="--c:${info.color}"><i class="ti ${info.icon || 'ti-point'}" aria-hidden="true"></i>${esc(info.label)}${extra}</span>`;
+}
+
+function formatSize(bytes) {
+  return bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+function setMsg(el, text, ok) {
+  el.textContent = text;
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+/* ---------- decision picker ---------- */
+
+async function loadDecisions(selectId) {
+  const { ok, body } = await api('/decisions');
+  const select = $('decision-select');
+  if (!ok) { $('selected-summary').textContent = body.error || 'Could not load decisions'; return; }
+  select.innerHTML = '<option value="">Choose a decision…</option>' +
+    body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+  if (selectId) { select.value = selectId; selectDecision(selectId); }
+}
+
+async function selectDecision(id) {
+  currentId = id;
+  document.querySelectorAll('#evidence-form button, #risk-form button').forEach((b) => (b.disabled = !id));
+  $('risk-output').hidden = true;
+  if (!id) {
+    $('selected-summary').innerHTML = '';
+    $('evidence-list').innerHTML = '';
+    $('evidence-empty').textContent = 'Choose a decision to see its evidence.';
+    $('evidence-empty').hidden = false;
+    return;
+  }
+  const { ok, body } = await api(`/decisions/${id}`);
+  if (ok) {
+    const imp = IMPORTANCE[body.importance];
+    $('selected-summary').innerHTML =
+      (imp ? badge(imp) : '') +
+      `<span>Status: ${esc(body.status || 'unknown')}</span>` +
+      (body.proposed_by ? `<span>· ${esc(body.proposed_by)}</span>` : '');
+  }
+  loadEvidence();
+  loadRiskHistory();
+}
+
+$('decision-select').addEventListener('change', (e) => selectDecision(e.target.value));
+
+/* ---------- 1. new decision ---------- */
+
+$('importance-chips').innerHTML = Object.entries(IMPORTANCE).map(([value, info]) => `
+  <label class="chip" style="--c:${info.color}">
+    <input type="radio" name="importance" value="${value}">
+    <span><i class="ti ${info.icon}" aria-hidden="true"></i>${info.label}</span>
+  </label>`).join('');
+
+$('decision-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  form.querySelectorAll('.field-error').forEach((el) => (el.textContent = ''));
+  const data = Object.fromEntries(new FormData(form));
+  const { ok, body } = await api('/decisions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (ok) {
+    form.reset();
+    setMsg($('decision-msg'), 'Decision saved.', true);
+    loadDecisions(body._id);
+    return;
+  }
+  Object.entries(body.errors || {}).forEach(([field, text]) => {
+    const el = form.querySelector(`.field-error[data-for="${field}"]`);
+    if (el) el.textContent = text;
+  });
+  setMsg($('decision-msg'), body.error || 'Please fix the highlighted fields.', false);
+});
+
+/* ---------- 2. evidence ---------- */
+
+$('file').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  $('file-label').textContent = f ? `${f.name} (${formatSize(f.size)})` : 'Choose a file';
+});
+
+async function loadEvidence() {
+  const { ok, body } = await api(`/decisions/${currentId}/evidence`);
+  const list = $('evidence-list');
+  const empty = $('evidence-empty');
+  if (!ok) { list.innerHTML = ''; empty.hidden = false; empty.textContent = body.error || 'Could not load evidence'; return; }
+  empty.hidden = body.evidence.length > 0;
+  empty.textContent = 'No evidence attached yet.';
+  list.innerHTML = body.evidence.map((ev) => {
+    const rel = ev.relevance && RELEVANCE[ev.relevance.status];
+    const score = ev.relevance && ev.relevance.score !== null && ev.relevance.score !== undefined
+      ? ` ${Math.round(ev.relevance.score * 100)}%` : '';
+    const size = ev.file_size ? formatSize(ev.file_size) : esc(ev.source || '');
+    const open = ev.stored_filename
+      ? `<a class="btn icon" href="${API}/evidence/${esc(ev._id)}/file" target="_blank" rel="noopener" aria-label="Open ${esc(ev.title)}"><i class="ti ti-external-link" aria-hidden="true"></i></a>`
+      : '';
+    return `<li class="item">
+      <i class="ti ${FILE_ICONS[ev.type] || 'ti-file-description'} file-icon" aria-hidden="true"></i>
+      <div class="body">
+        <div class="title">${esc(ev.title)}</div>
+        <div class="meta"><span>${size}</span>${rel ? badge(rel, score) : ''}</div>
+      </div>
+      ${open}
+      <button class="btn icon" type="button" data-delete="${esc(ev._id)}" aria-label="Delete ${esc(ev.title)}"><i class="ti ti-trash" aria-hidden="true"></i></button>
+    </li>`;
+  }).join('');
+}
+
+$('evidence-list').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-delete]');
+  if (!btn || !confirm('Delete this evidence? The file will be removed.')) return;
+  const { ok, body } = await api(`/evidence/${btn.dataset.delete}`, { method: 'DELETE' });
+  setMsg($('evidence-msg'), ok ? 'Evidence deleted.' : body.error, ok);
+  loadEvidence();
+});
+
+$('evidence-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  if (!$('file').files.length) { setMsg($('evidence-msg'), 'Choose a file first.', false); return; }
+  const { ok, body } = await api(`/decisions/${currentId}/evidence`, { method: 'POST', body: new FormData(form) });
+  if (!ok) { setMsg($('evidence-msg'), body.error || 'Upload failed.', false); return; }
+  form.reset();
+  $('file-label').textContent = 'Choose a file (PDF, TXT, PNG, JPG, XLSX, CSV · max 10 MB)';
+  setMsg($('evidence-msg'), 'File uploaded.', true);
+  loadEvidence();
+});
+
+/* ---------- 3. auto risk ---------- */
+
+$('base').innerHTML = CURRENCIES.map((c) => `<option ${c === 'USD' ? 'selected' : ''}>${c}</option>`).join('');
+$('quote').innerHTML = CURRENCIES.map((c) => `<option ${c === 'EUR' ? 'selected' : ''}>${c}</option>`).join('');
+
+function showRisk(a) {
+  const info = RISK[a.risk_level];
+  $('risk-output').hidden = false;
+  $('risk-level').innerHTML = `<span style="color:${info.color}">${info.label}</span>`;
+  $('risk-vol').textContent = `${a.volatility_percent}%`;
+  $('risk-change').textContent = `${a.change_percent > 0 ? '+' : ''}${a.change_percent}%`;
+  $('risk-source').textContent =
+    `${a.base} → ${a.quote}, last ${a.days} days · ${a.source} · checked ${new Date(a.created_at).toLocaleString()}`;
+  if (chart) chart.destroy();
+  chart = new Chart($('risk-chart'), {
+    type: 'line',
+    data: {
+      labels: a.chart.labels,
+      datasets: [{ label: `${a.base}/${a.quote}`, data: a.chart.values, borderColor: info.color,
+                   backgroundColor: info.color, borderWidth: 2, pointRadius: 0, tension: 0.25 }],
+    },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+               scales: { x: { ticks: { maxTicksLimit: 6 } } } },
+  });
+}
+
+async function loadRiskHistory() {
+  const { ok, body } = await api(`/decisions/${currentId}/risk`);
+  if (ok && body.assessments.length) showRisk(body.assessments[0]);
+}
+
+$('risk-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  data.days = Number(data.days);
+  setMsg($('risk-msg'), 'Fetching market data…', true);
+  const { ok, body } = await api(`/decisions/${currentId}/risk`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!ok) {
+    setMsg($('risk-msg'), body.error || Object.values(body.errors || {}).join(' ') || 'Risk check failed.', false);
+    return;
+  }
+  setMsg($('risk-msg'), '', true);
+  showRisk(body);
+});
+
+loadDecisions();
+</script>
+</body>
+</html>

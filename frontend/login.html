@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employee login — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <script>
+    // Already logged in? Skip straight to the home page.
+    if (sessionStorage.getItem('dpa_user')) location.replace('/');
+  </script>
+  <style>
+    :root {
+      --bg: #e4e8ee;
+      --text: #2b3546;
+      --muted: #566173;
+      --accent: #2f5a99;
+      --error: #a62d39;
+      --raised: 9px 9px 18px #c3c9d2, -9px -9px 18px #ffffff;
+      --raised-sm: 4px 4px 8px #c3c9d2, -4px -4px 8px #ffffff;
+      --inset: inset 4px 4px 8px #c3c9d2, inset -4px -4px 8px #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .card { width: 100%; max-width: 400px; padding: 36px 32px; border-radius: 24px; box-shadow: var(--raised); }
+    .logo { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--raised-sm); color: var(--accent); font-size: 30px; }
+    h1 { font-size: 20px; font-weight: 600; text-align: center; margin: 0; }
+    .sub { text-align: center; color: var(--muted); margin: 6px 0 28px; }
+    label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .field { margin-bottom: 18px; }
+    .input-wrap { position: relative; display: flex; align-items: center; }
+    .input-wrap > i { position: absolute; left: 14px; color: var(--muted); font-size: 18px; pointer-events: none; }
+    input {
+      width: 100%; border: none; border-radius: 12px; padding: 12px 44px; background: var(--bg);
+      box-shadow: var(--inset); color: var(--text); font: inherit;
+    }
+    .toggle { position: absolute; right: 8px; border: none; background: none; color: var(--muted); font-size: 18px; padding: 6px; cursor: pointer; border-radius: 8px; }
+    .error { display: block; color: var(--error); font-size: 13px; margin-top: 5px; }
+    .btn {
+      width: 100%; margin-top: 6px; border: none; border-radius: 14px; padding: 13px; background: var(--bg);
+      box-shadow: var(--raised-sm); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer;
+      display: flex; justify-content: center; align-items: center; gap: 8px;
+    }
+    .btn:active { box-shadow: var(--inset); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="logo"><i class="ti ti-briefcase" aria-hidden="true"></i></div>
+    <h1>Decision Provenance Agent</h1>
+    <p class="sub">Employee sign in</p>
+
+    <form id="login-form" novalidate>
+      <div class="field">
+        <label for="email">Work email</label>
+        <div class="input-wrap">
+          <i class="ti ti-mail" aria-hidden="true"></i>
+          <input type="email" id="email" autocomplete="username" placeholder="name@company.com" required>
+        </div>
+        <small class="error" id="email-error" aria-live="polite"></small>
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="input-wrap">
+          <i class="ti ti-lock" aria-hidden="true"></i>
+          <input type="password" id="password" autocomplete="current-password" required>
+          <button class="toggle" type="button" id="toggle" aria-label="Show password"><i class="ti ti-eye" aria-hidden="true"></i></button>
+        </div>
+        <small class="error" id="password-error" aria-live="polite"></small>
+      </div>
+      <button class="btn" type="submit"><i class="ti ti-login-2" aria-hidden="true"></i> Sign in</button>
+    </form>
+  </main>
+
+  <script>
+    // shortcut: front-end only, so it checks the format, not real accounts; replace with Eshika's role-based login.
+    const email = document.getElementById('email');
+    const password = document.getElementById('password');
+
+    document.getElementById('toggle').addEventListener('click', (e) => {
+      const show = password.type === 'password';
+      password.type = show ? 'text' : 'password';
+      e.currentTarget.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      e.currentTarget.innerHTML = `<i class="ti ${show ? 'ti-eye-off' : 'ti-eye'}" aria-hidden="true"></i>`;
+    });
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const emailError = email.value.trim() && email.checkValidity() ? '' : 'Enter a valid work email';
+      const passwordError = password.value.length >= 6 ? '' : 'Password must be at least 6 characters';
+      document.getElementById('email-error').textContent = emailError;
+      document.getElementById('password-error').textContent = passwordError;
+      if (emailError || passwordError) return;
+
+      sessionStorage.setItem('dpa_user', JSON.stringify({ email: email.value.trim(), role: 'employee' }));
+      location.replace('/');
+    });
+  </script>
+</body>
+</html>
