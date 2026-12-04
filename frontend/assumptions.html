@@ -11,6 +11,10 @@
     <title>Assumption Capture — Decision Provenance Agent</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
     <style>
+        [hidden] {
+            display: none !important;
+        }
+
         :root {
             --bg: #e4e8ee;
             --shadow-dark: #c3c9d2;
@@ -325,6 +329,8 @@
             <select id="decision-select">
                 <option value="">Choose a decision…</option>
             </select>
+            <a class="back" href="/intake"><i class="ti ti-plus" aria-hidden="true"></i> New decision</a>
+
         </div>
     </section>
 
