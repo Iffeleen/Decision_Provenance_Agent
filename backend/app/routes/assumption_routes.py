@@ -63,3 +63,53 @@ def list_assumptions(decision_id):
         item['review_due'] = a['review_date'].date() <= date.today()
         result.append(item)
     return jsonify({'decision': decision['title'], 'count': len(result), 'assumptions': result})
+
+
+STATUSES = ('active', 'validated', 'invalid')
+
+
+@assumption_bp.route('/assumptions/<assumption_id>', methods=['PUT'])
+def update_assumption(assumption_id):
+    oid, error = parse_object_id(assumption_id)
+    if error:
+        return error
+    data = request.get_json(silent=True) or {}
+    changes = {}
+
+    if 'title' in data:
+        changes['title'] = (data['title'] or '').strip()
+        if not changes['title']:
+            return jsonify({'error': 'title cannot be empty'}), 400
+    if 'description' in data:
+        changes['description'] = (data['description'] or '').strip()
+    if 'review_date' in data:
+        try:
+            review_date = datetime.strptime(data['review_date'] or '', '%Y-%m-%d')
+        except ValueError:
+            return jsonify({'error': 'review_date must be in YYYY-MM-DD format'}), 400
+        changes['review_date'] = review_date.replace(tzinfo=timezone.utc)
+    if 'status' in data:
+        if data['status'] not in STATUSES:
+            return jsonify({'error': f'status must be one of: {", ".join(STATUSES)}'}), 400
+        changes['status'] = data['status']
+
+    if not changes:
+        return jsonify({'error': 'Send at least one of: title, description, review_date, status'}), 400
+
+    changes['updated_at'] = datetime.now(timezone.utc)
+    db = get_db()
+    result = db.assumptions.update_one({'_id': oid}, {'$set': changes})
+    if result.matched_count == 0:
+        return jsonify({'error': 'Assumption not found'}), 404
+    return jsonify(serialize_doc(db.assumptions.find_one({'_id': oid}))), 200
+
+
+@assumption_bp.route('/assumptions/<assumption_id>', methods=['DELETE'])
+def delete_assumption(assumption_id):
+    oid, error = parse_object_id(assumption_id)
+    if error:
+        return error
+    result = get_db().assumptions.delete_one({'_id': oid})
+    if result.deleted_count == 0:
+        return jsonify({'error': 'Assumption not found'}), 404
+    return jsonify({'message': 'Assumption deleted', '_id': assumption_id}), 200
