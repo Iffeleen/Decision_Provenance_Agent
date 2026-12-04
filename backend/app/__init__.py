@@ -26,6 +26,14 @@ def create_app():
     from .routes.graph_routes import graph_bp
     app.register_blueprint(graph_bp)
 
+    # Ifreet: decision intake, evidence attachments, auto risk
+    from .routes.decision_routes import decision_bp
+    from .routes.evidence_routes import evidence_bp
+    from .routes.risk_routes import risk_bp
+    app.register_blueprint(decision_bp)
+    app.register_blueprint(evidence_bp)
+    app.register_blueprint(risk_bp)
+
     # Serve the frontend from the root URL so http://127.0.0.1:1455/ shows the UI
     frontend_dir = os.path.abspath(
         os.path.join(os.path.dirname(__file__), '..', '..', 'frontend')
@@ -42,5 +50,17 @@ def create_app():
         if not os.path.isdir(frontend_dir):
             return jsonify({'message': 'Frontend directory not found.'}), 200
         return send_from_directory(frontend_dir, 'graph.html')
+
+    @app.route('/intake')
+    def serve_intake():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'intake.html')
+
+    @app.route('/login')
+    def serve_login():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'login.html')
 
     return app

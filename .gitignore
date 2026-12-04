@@ -51,3 +51,6 @@ htmlcov/
 
 # --- OS ---
 desktop.ini
+
+# --- Uploaded evidence files ---
+backend/uploads/

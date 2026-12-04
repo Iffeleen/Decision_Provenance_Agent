@@ -26,3 +26,6 @@ class Config:
 
     # Flask secret key (not critical for this API, but good practice)
     SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-change-this-in-production')
+
+    # Largest upload Flask accepts (evidence files); bigger requests get a 413
+    MAX_CONTENT_LENGTH = 10 * 1024 * 1024
