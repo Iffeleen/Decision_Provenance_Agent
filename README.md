@@ -1,4 +1,165 @@
 # Decision Provenance Agent
+
+
+---
+
+## Module 1, Feature 2 — Assumption Capture
+ 
+
+### What This Feature Does
+
+Every decision is built on things we *assume* are true (for example, "market demand will grow by 20%"). This feature lets users:
+
+- Pick a decision and **add the assumptions** behind it
+- Record **supporting information** for each assumption
+- Set a **review date** to check the assumption again (past dates are not allowed)
+- See all assumptions of a decision, **soonest review first**, with a red **Review due** badge when the date has passed
+- **Edit** an assumption and mark its status as **Active**, **Validated** (turned out true) or **Invalid** (turned out false)
+- **Delete** an assumption
+
+Assumptions are saved in the same `assumptions` collection the graph uses, so they also appear as orange nodes in the **Decision Graph View**.
+
+### Files
+
+| File | Purpose |
+|------|---------|
+| `backend/app/routes/assumption_routes.py` | All Assumption Capture API endpoints (blueprint, prefix `/api`) |
+| `backend/app/__init__.py` | Registers the blueprint and serves the page at `/assumptions` |
+| `frontend/assumptions.html` | Assumption Capture page |
+| `frontend/index.html` | "Assumption Capture" card on the home page |
+
+### How to Open It
+
+1. Follow the Setup Instructions above (install, `.env`, `python seed.py`, `python run.py`).
+2. Open `http://127.0.0.1:1455/login` and sign in.
+3. On the home page click **Open Assumptions →**, or go to `http://127.0.0.1:1455/assumptions`.
+4. Choose a decision from the dropdown. To create a new decision, click **New decision** (it opens the Intake page).
+
+### Data Model (`assumptions` collection)
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `_id` | ObjectId | |
+| `decision_id` | ObjectId | Links to `decisions._id` |
+| `title` | string | The assumption itself (required) |
+| `description` | string | Supporting information (optional) |
+| `review_date` | date | When to check the assumption again (required) |
+| `status` | string | `active`, `validated` or `invalid` |
+| `created_at`, `updated_at` | date | Set automatically |
+
+### API Endpoints
+
+#### Add an Assumption
+
+```
+POST /api/assumptions
+```
+
+**Body (JSON):**
+```json
+{
+  "decision_id": "6756a1b2c3d4e5f678901234",
+  "title": "Market demand will grow by 20%",
+  "description": "Based on last year's sales report",
+  "review_date": "2027-01-31"
+}
+```
+
+**Response:** `201 Created` with the saved assumption (`status` starts as `active`).
+
+**Errors:**
+- `400` — invalid decision ID, empty title, date not in `YYYY-MM-DD` format, or date in the past
+- `404` — decision not found
+
+---
+
+#### List a Decision's Assumptions
+
+```
+GET /api/decisions/<decision_id>/assumptions
+```
+
+**Example response (200 OK):**
+```json
+{
+  "decision": "Adopt Cloud-Based Inventory System",
+  "count": 1,
+  "assumptions": [
+    {
+      "_id": "6b12c0e99b998d52f3ee3f65",
+      "decision_id": "6756a1b2c3d4e5f678901234",
+      "title": "Market demand will grow by 20%",
+      "description": "Based on last year's sales report",
+      "review_date": "2027-01-31T00:00:00",
+      "status": "active",
+      "review_due": false
+    }
+  ]
+}
+```
+
+`review_due` is `true` when the review date is today or has passed. Results are sorted by review date (soonest first).
+
+**Errors:** `400` invalid ID, `404` decision not found.
+
+---
+
+#### Update an Assumption
+
+```
+PUT /api/assumptions/<assumption_id>
+```
+
+Send only the fields you want to change: `title`, `description`, `review_date`, `status`.
+
+```json
+{ "status": "validated" }
+```
+
+**Response:** `200 OK` with the updated assumption.
+
+**Errors:**
+- `400` — invalid ID, empty body, empty title, bad date format, or status not one of `active`, `validated`, `invalid`
+- `404` — assumption not found
+
+---
+
+#### Delete an Assumption
+
+```
+DELETE /api/assumptions/<assumption_id>
+```
+
+**Response (200 OK):**
+```json
+{ "message": "Assumption deleted", "_id": "6b12c0e99b998d52f3ee3f65" }
+```
+
+**Errors:** `400` invalid ID, `404` assumption not found.
+
+### Testing with curl
+
+```bash
+# Add (replace DECISION_ID with an ID printed by seed.py)
+curl -X POST http://127.0.0.1:1455/api/assumptions -H "Content-Type: application/json" -d "{\"decision_id\":\"DECISION_ID\",\"title\":\"Market demand will grow by 20%\",\"review_date\":\"2027-01-31\"}"
+
+# List
+curl http://127.0.0.1:1455/api/decisions/DECISION_ID/assumptions
+
+# Update status (replace ASSUMPTION_ID)
+curl -X PUT http://127.0.0.1:1455/api/assumptions/ASSUMPTION_ID -H "Content-Type: application/json" -d "{\"status\":\"validated\"}"
+
+# Delete
+curl -X DELETE http://127.0.0.1:1455/api/assumptions/ASSUMPTION_ID
+
+# Past date (expect 400)
+curl -X POST http://127.0.0.1:1455/api/assumptions -H "Content-Type: application/json" -d "{\"decision_id\":\"DECISION_ID\",\"title\":\"Old\",\"review_date\":\"2020-01-01\"}"
+```
+
+### Screenshots
+
+![Assumption Capture page](docs/assumptions-page.png)
+
 ## Module 1, Feature 3 — Decision Graph View
 
 ---
