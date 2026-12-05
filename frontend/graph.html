@@ -1,459 +1,726 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
   <title>Decision Graph View — Decision Provenance Agent</title>
-
-  <!-- Bootstrap 5 -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-
-  <!-- vis-network (standalone bundle includes DataSet + Network) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
   <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.6/dist/vis-network.min.js"></script>
-
   <style>
-    /* ---- Layout ---- */
-    html, body { height: 100%; margin: 0; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; }
-
-    #sidebar {
-      position: fixed; top: 0; left: 0; bottom: 0; width: 270px;
-      background: #fff; border-right: 1px solid #dee2e6;
-      display: flex; flex-direction: column; overflow: hidden; z-index: 10;
+    :root {
+      --bg: #e4e8ee;
+      --shadow-dark: #c3c9d2;
+      --shadow-light: #ffffff;
+      --text: #2b3546;
+      --muted: #566173;
+      --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+      --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+      --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+      --decision: #4285f4;
+      --evidence: #246e42;
+      --assumption: #8a5d06;
+      --tab-1: #2f5a99;
+      --tab-2: #246e42;
     }
-    #sidebar-header { padding: 1rem; border-bottom: 1px solid #dee2e6; flex-shrink: 0; }
-    #decisions-list  { flex: 1; overflow-y: auto; padding: 0.75rem; }
-    #sidebar-footer  { padding: 0.75rem 1rem; border-top: 1px solid #dee2e6; flex-shrink: 0; }
 
-    #main {
-      margin-left: 270px;
-      height: 100vh;
-      display: flex; flex-direction: column;
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
     }
-    #topbar {
+
+    :focus-visible {
+      outline: 2px solid var(--tab-1);
+      outline-offset: 3px;
+    }
+
+    header {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px 8px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin: 0;
+      flex: 1;
+    }
+
+    .back {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      box-shadow: var(--raised-sm);
+      color: var(--muted);
+    }
+
+    .picker {
+      max-width: 1180px;
+      margin: 16px auto 0;
+      padding: 0 24px;
+    }
+
+    .picker-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: 18px;
+      box-shadow: var(--raised);
+    }
+
+    .picker label {
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .picker select {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    select {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      background: var(--bg);
+      box-shadow: var(--inset);
+      color: var(--text);
+      font: inherit;
+    }
+
+    #selected-summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      position: relative;
+      border-radius: 20px;
+      box-shadow: var(--raised);
+      padding: 24px 76px 24px 24px;
+      min-width: 0;
+    }
+
+    .card-no-tab { padding-right: 24px; }
+
+    .tab {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 52px;
+      border-radius: 0 20px 20px 0;
+      display: flex;
+      justify-content: center;
+      padding-top: 16px;
+      color: #fff;
+      font-size: 18px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--raised-sm);
+      font-size: 22px;
       flex-shrink: 0;
-      background: #fff; border-bottom: 1px solid #dee2e6;
-      padding: 0.6rem 1rem;
-      display: flex; align-items: center; gap: 0.75rem;
     }
+
+    .card h2 {
+      font-size: 17px;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .hint {
+      color: var(--muted);
+      margin: 0 0 18px;
+      font-size: 14px;
+    }
+
+    .decisions-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+      max-height: 520px;
+      overflow-y: auto;
+    }
+
+    .dec-item {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 14px;
+      background: var(--bg);
+      color: var(--text);
+      box-shadow: var(--raised-sm);
+      text-align: left;
+      cursor: pointer;
+      font: inherit;
+    }
+
+    .dec-item:hover { color: var(--tab-1); }
+
+    .dec-item.active {
+      box-shadow: var(--inset);
+      color: var(--tab-1);
+    }
+
+    .dec-item .title {
+      display: block;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .dec-item .meta {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c, var(--muted));
+      box-shadow: var(--inset);
+    }
+
+    .legend {
+      display: grid;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(86, 97, 115, 0.12);
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      box-shadow: 2px 2px 4px var(--shadow-dark), -2px -2px 4px var(--shadow-light);
+    }
+
+    .graph-card {
+      min-height: 520px;
+      padding-right: 76px;
+    }
+
+    .graph-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .graph-stats {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      min-height: 24px;
+    }
+
     #graph-wrap {
-      flex: 1; min-height: 0; position: relative; background: #fafbfc;
+      position: relative;
+      height: 430px;
+      border-radius: 16px;
+      box-shadow: var(--inset);
+      overflow: hidden;
     }
+
     #graph-canvas { width: 100%; height: 100%; }
 
-    #details-panel {
-      flex-shrink: 0;
-      height: 190px; overflow-y: auto;
-      background: #fff; border-top: 1px solid #dee2e6;
-      padding: 0.75rem 1rem;
-    }
-
-    /* ---- Decision list items ---- */
-    .dec-item {
-      cursor: pointer; padding: 0.55rem 0.65rem;
-      border: 1px solid #e9ecef; border-radius: 6px;
-      margin-bottom: 0.4rem; transition: background 0.15s;
-    }
-    .dec-item:hover  { background: #f0f4ff; }
-    .dec-item.active { background: #e8f0fe; border-color: #4285f4; }
-    .dec-item .title { font-weight: 600; font-size: 0.82rem; color: #1a1a2e; line-height: 1.3; }
-    .dec-item .meta  { font-size: 0.7rem; color: #888; margin-top: 2px; }
-
-    /* ---- Overlay messages ---- */
     .graph-overlay {
-      position: absolute; top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      text-align: center; color: #aaa; pointer-events: none;
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--muted);
+      pointer-events: none;
     }
-    #overlay-placeholder svg { opacity: 0.4; }
 
-    /* ---- Legend ---- */
-    .legend-row { display: flex; gap: 0.9rem; flex-wrap: wrap; }
-    .legend-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+    .graph-overlay i {
+      font-size: 44px;
+      color: var(--tab-1);
+      opacity: 0.55;
+    }
 
-    /* ---- Detail panel ---- */
-    #detail-badge { font-size: 0.65rem; letter-spacing: 0.04em; }
-    #detail-title { font-size: 0.9rem; font-weight: 700; margin: 0.2rem 0 0.3rem; }
-    #detail-desc  { font-size: 0.78rem; color: #555; margin: 0; }
-    .detail-table td { font-size: 0.75rem; padding: 0.15rem 0.4rem; vertical-align: top; }
-    .detail-table td:first-child { color: #888; white-space: nowrap; width: 110px; }
+    .graph-overlay p { margin: 8px 0 0; }
+
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 4px solid rgba(47, 90, 153, 0.15);
+      border-top-color: var(--tab-1);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #details-panel {
+      margin-top: 16px;
+      min-height: 70px;
+      border-radius: 14px;
+      box-shadow: var(--inset);
+      padding: 14px 16px;
+    }
+
+    #details-hint {
+      color: var(--muted);
+      margin: 0;
+      font-size: 14px;
+    }
+
+    #details-content { display: none; }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 0.8fr) minmax(240px, 1.2fr);
+      gap: 18px;
+    }
+
+    @media (max-width: 650px) {
+      .details-grid { grid-template-columns: 1fr; }
+      #graph-wrap { height: 360px; }
+    }
+
+    #detail-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin: 6px 0 2px;
+    }
+
+    #detail-desc {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 0;
+    }
+
+    .detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .detail-table td {
+      padding: 4px 8px 4px 0;
+      vertical-align: top;
+    }
+
+    .detail-table td:first-child {
+      width: 110px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .empty { color: var(--muted); font-size: 14px; }
   </style>
 </head>
+
 <body>
+  <header>
+    <h1>Decision graph view</h1>
+    <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+  </header>
 
-<!-- ============================================================
-     SIDEBAR — decision list
-     ============================================================ -->
-<div id="sidebar">
-
-  <div id="sidebar-header">
-    <div class="text-uppercase text-secondary fw-semibold mb-1" style="font-size:0.65rem; letter-spacing:0.08em;">
-
+  <section class="picker" aria-label="Choose a decision">
+    <div class="picker-inner">
+      <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+      <select id="decision-select">
+        <option value="">Choose a decision…</option>
+      </select>
+      <div id="selected-summary" aria-live="polite">No decision selected</div>
     </div>
-    <div class="fw-bold" style="font-size:1rem; color:#1a1a2e;">Decision Graph View</div>
-    <div class="text-muted" style="font-size:0.72rem;">Select a decision to explore</div>
-  </div>
+  </section>
 
-  <div id="decisions-list">
-    <div class="text-muted small py-2">Loading decisions…</div>
-  </div>
-
-  <div id="sidebar-footer">
-    <div class="text-muted mb-1" style="font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.05em;">Legend</div>
-    <div class="legend-row">
-      <span><span class="legend-dot" style="background:#4285f4;"></span><span style="font-size:0.72rem;">Decision</span></span>
-      <span><span class="legend-dot" style="background:#34a853;"></span><span style="font-size:0.72rem;">Evidence</span></span>
-      <span><span class="legend-dot" style="background:#f59e0b;"></span><span style="font-size:0.72rem;">Assumption</span></span>
-    </div>
-  </div>
-</div>
-
-<!-- ============================================================
-     MAIN CONTENT
-     ============================================================ -->
-<div id="main">
-
-  <!-- Top bar -->
-  <div id="topbar">
-    <a href="/" style="font-size:0.78rem; color:#6c757d; text-decoration:none; white-space:nowrap; margin-right:0.75rem;"
-       title="Back to Home">&#8592; Home</a>
-    <div>
-      <div class="fw-semibold" id="topbar-title" style="font-size:0.88rem; color:#1a1a2e;">
-        No decision selected
+  <main>
+    <section class="card card-no-tab" aria-labelledby="decisions-title">
+      <div class="card-head">
+        <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-sitemap" aria-hidden="true"></i></div>
+        <h2 id="decisions-title">Decisions</h2>
       </div>
-      <div class="text-muted" id="topbar-sub" style="font-size:0.72rem;">
-        Choose a decision from the sidebar to load its graph
+      <p class="hint">Choose an item to explore its connections.</p>
+      <div id="decisions-list">
+        <div class="empty">Loading decisions…</div>
       </div>
-    </div>
-    <div class="ms-auto d-flex gap-1" id="topbar-badges" style="display:none!important;">
-      <span class="badge bg-primary" id="badge-nodes"></span>
-      <span class="badge bg-secondary" id="badge-edges"></span>
-    </div>
-  </div>
+      <div class="legend" aria-label="Graph legend">
+        <div class="legend-row"><span class="legend-dot" style="background:var(--decision);"></span>Decision</div>
+        <div class="legend-row"><span class="legend-dot" style="background:var(--evidence);"></span>Evidence</div>
+        <div class="legend-row"><span class="legend-dot" style="background:var(--assumption);"></span>Assumption</div>
+      </div>
+    </section>
 
-  <!-- Graph area -->
-  <div id="graph-wrap">
-
-    <!-- Placeholder (shown before a decision is chosen) -->
-    <div class="graph-overlay" id="overlay-placeholder">
-      <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#bbb" stroke-width="1.5" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/>
-        <line x1="7" y1="12" x2="17" y2="6"/><line x1="7" y1="12" x2="17" y2="18"/>
-      </svg>
-      <p class="mt-2 small">Select a decision from the sidebar</p>
-    </div>
-
-    <!-- Loading spinner (shown while fetching) -->
-    <div class="graph-overlay" id="overlay-loading" style="display:none;">
-      <div class="spinner-border text-primary" style="width:2rem;height:2rem;" role="status"></div>
-      <p class="mt-2 small text-muted">Building graph…</p>
-    </div>
-
-    <!-- Error message -->
-    <div class="graph-overlay" id="overlay-error" style="display:none;">
-      <p class="text-danger small" id="overlay-error-msg"></p>
-    </div>
-
-    <!-- vis-network mounts here -->
-    <div id="graph-canvas"></div>
-  </div>
-
-  <!-- Details panel -->
-  <div id="details-panel">
-    <p class="text-muted small mb-0" id="details-hint">
-      Click on any node in the graph to see its full details here.
-    </p>
-    <div id="details-content" style="display:none;">
-      <div class="d-flex gap-3">
-        <!-- Left: type badge + title + description -->
-        <div style="min-width:220px; max-width:260px;">
-          <span class="badge" id="detail-badge"></span>
-          <p id="detail-title"></p>
-          <p id="detail-desc"></p>
+    <section class="card card-no-tab graph-card" aria-labelledby="graph-title">
+      <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
+      <div class="graph-toolbar">
+        <div class="card-head" style="margin:0;">
+          <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-affiliate" aria-hidden="true"></i></div>
+          <h2 id="graph-title">Decision graph</h2>
         </div>
-        <!-- Right: key/value table -->
-        <div class="flex-fill">
-          <table class="detail-table">
-            <tbody id="detail-fields"></tbody>
-          </table>
+        <div class="graph-stats" id="graph-stats"></div>
+      </div>
+
+      <div id="graph-wrap">
+        <div class="graph-overlay" id="overlay-placeholder">
+          <i class="ti ti-hierarchy-2" aria-hidden="true"></i>
+          <p>Select a decision to load its graph</p>
+        </div>
+        <div class="graph-overlay" id="overlay-loading" style="display:none;">
+          <div class="spinner" aria-label="Loading"></div>
+          <p>Building graph…</p>
+        </div>
+        <div class="graph-overlay" id="overlay-error" style="display:none;">
+          <i class="ti ti-alert-circle" aria-hidden="true"></i>
+          <p id="overlay-error-msg"></p>
+        </div>
+        <div id="graph-canvas"></div>
+      </div>
+
+      <div id="details-panel">
+        <p id="details-hint">Click on any node to see its full details.</p>
+        <div id="details-content">
+          <div class="details-grid">
+            <div>
+              <span class="badge" id="detail-badge"></span>
+              <p id="detail-title"></p>
+              <p id="detail-desc"></p>
+            </div>
+            <table class="detail-table">
+              <tbody id="detail-fields"></tbody>
+            </table>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
-</div><!-- /#main -->
+    </section>
+  </main>
 
-
-<script>
-/* ====================================================================
-   Configuration
-   ==================================================================== */
-const API = '/api';  // same server that serves this page, so it works on any port
-
-/* Node appearance per type */
-const STYLES = {
-  decision: {
-    shape: 'box',
-    color: { background: '#4285f4', border: '#1a56b0',
-             highlight: { background: '#3367d6', border: '#1a56b0' } },
-    font:  { color: '#fff', size: 14, face: 'Segoe UI, system-ui, sans-serif' },
-    borderWidth: 3, margin: 10,
-  },
-  evidence: {
-    shape: 'ellipse',
-    color: { background: '#34a853', border: '#1e7e34',
-             highlight: { background: '#2d9145', border: '#1e7e34' } },
-    font:  { color: '#fff', size: 12, face: 'Segoe UI, system-ui, sans-serif' },
-    borderWidth: 2,
-  },
-  assumption: {
-    shape: 'diamond',
-    color: { background: '#f59e0b', border: '#b45309',
-             highlight: { background: '#d97706', border: '#b45309' } },
-    font:  { color: '#1a1a2e', size: 12, face: 'Segoe UI, system-ui, sans-serif' },
-    borderWidth: 2,
-  },
-};
-
-const STATUS_COLOR = {
-  approved:    'success',
-  in_progress: 'primary',
-  pending:     'warning',
-  rejected:    'danger',
-  draft:       'secondary',
-};
-
-let network = null;   // vis.Network instance
-let nodeMap = {};     // id → node data for quick lookup on click
-
-/* ====================================================================
-   Helpers
-   ==================================================================== */
-function esc(text) {
-  const d = document.createElement('div');
-  d.appendChild(document.createTextNode(String(text ?? '')));
-  return d.innerHTML;
-}
-
-function wrapLabel(text, maxLen = 22) {
-  if (text.length <= maxLen) return text;
-  const words = text.split(' ');
-  const lines = [];
-  let cur = '';
-  for (const w of words) {
-    const candidate = cur ? cur + ' ' + w : w;
-    if (candidate.length > maxLen && cur) { lines.push(cur); cur = w; }
-    else cur = candidate;
-  }
-  if (cur) lines.push(cur);
-  return lines.join('\n');
-}
-
-function fmtDate(iso) {
-  if (!iso) return '';
-  try { return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); }
-  catch { return iso; }
-}
-
-function showOverlay(id) {
-  ['overlay-placeholder', 'overlay-loading', 'overlay-error'].forEach(x => {
-    document.getElementById(x).style.display = (x === id) ? 'block' : 'none';
-  });
-}
-
-/* ====================================================================
-   Load decision list into sidebar
-   ==================================================================== */
-async function loadDecisions() {
-  try {
-    const res  = await fetch(`${API}/decisions`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    renderSidebar(data.decisions || []);
-  } catch (err) {
-    document.getElementById('decisions-list').innerHTML =
-      `<div class="text-danger small">Cannot reach API at <code>${API}</code>.<br>
-       Make sure Flask is running: <code>python run.py</code></div>`;
-  }
-}
-
-function renderSidebar(decisions) {
-  const list = document.getElementById('decisions-list');
-  if (!decisions.length) {
-    list.innerHTML = '<div class="text-muted small">No decisions found.<br>Run <code>python seed.py</code> first.</div>';
-    return;
-  }
-  list.innerHTML = decisions.map(d => {
-    const sc  = STATUS_COLOR[d.status] || 'secondary';
-    const lbl = (d.status || 'unknown').replace(/_/g, ' ');
-    return `
-      <div class="dec-item" data-id="${esc(d._id)}" onclick="selectDecision('${esc(d._id)}', this)">
-        <div class="title">${esc(d.title)}</div>
-        <div class="meta">
-          <span class="badge bg-${sc}" style="font-size:0.62rem;">${esc(lbl)}</span>
-          ${d.proposed_by ? ' by ' + esc(d.proposed_by) : ''}
-        </div>
-      </div>`;
-  }).join('');
-}
-
-/* ====================================================================
-   Load + render graph for one decision
-   ==================================================================== */
-async function selectDecision(id, el) {
-  document.querySelectorAll('.dec-item').forEach(x => x.classList.remove('active'));
-  el.classList.add('active');
-
-  showOverlay('overlay-loading');
-  hideDetails();
-  document.getElementById('topbar-badges').style.display = 'none';
-
-  try {
-    const res  = await fetch(`${API}/decisions/${id}/graph`);
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      throw new Error(body.error || `HTTP ${res.status}`);
-    }
-    const data = await res.json();
-    showOverlay(null);    // hide all overlays
-
-    document.getElementById('topbar-title').textContent = data.decision.title;
-    document.getElementById('topbar-sub').textContent =
-      `${data.nodes.length} nodes · ${data.edges.length} connections`;
-
-    document.getElementById('badge-nodes').textContent = `${data.nodes.length} nodes`;
-    document.getElementById('badge-edges').textContent = `${data.edges.length} edges`;
-    document.getElementById('topbar-badges').style.display = 'flex';
-
-    renderGraph(data);
-
-  } catch (err) {
-    document.getElementById('overlay-error-msg').textContent = err.message;
-    showOverlay('overlay-error');
-  }
-}
-
-/* ====================================================================
-   Render vis-network graph
-   ==================================================================== */
-function renderGraph(data) {
-  nodeMap = {};
-
-  const visNodes = data.nodes.map(node => {
-    nodeMap[node.id] = node;
-    const style = STYLES[node.type] || STYLES.decision;
-    return {
-      id:    node.id,
-      label: wrapLabel(node.label),
-      title: node.label,     // tooltip on hover
-      ...style,
-      nodeData: node,
+  <script>
+    const API = '/api';
+    const STATUS_COLOR = {
+      approved: '246e42',
+      in_progress: '2f5a99',
+      pending: '8a5d06',
+      rejected: 'a62d39',
+      draft: '566173',
+      active: '246e42',
+      validated: '2f5a99',
+      invalid: 'a62d39'
     };
-  });
 
-  const visEdges = data.edges.map((e, i) => ({
-    id:     'edge_' + i,
-    from:   e.source,
-    to:     e.target,
-    label:  e.relationship.replace(/_/g, ' '),
-    font:   { size: 10, color: '#777', align: 'middle' },
-    arrows: { to: { enabled: true, scaleFactor: 0.7 } },
-    color:  { color: '#bbb', highlight: '#555' },
-    smooth: { type: 'curvedCW', roundness: 0.15 },
-    dashes: e.relationship === 'depends_on',  // dashed for assumptions
-  }));
-
-  const container = document.getElementById('graph-canvas');
-  container.style.height = document.getElementById('graph-wrap').clientHeight + 'px';
-
-  if (network) network.destroy();
-
-  network = new vis.Network(
-    container,
-    {
-      nodes: new vis.DataSet(visNodes),
-      edges: new vis.DataSet(visEdges),
-    },
-    {
-      physics: {
-        enabled: true,
-        solver: 'forceAtlas2Based',
-        forceAtlas2Based: {
-          gravitationalConstant: -80,
-          centralGravity: 0.015,
-          springLength: 160,
-          springConstant: 0.07,
-        },
-        stabilization: { iterations: 200, updateInterval: 25 },
+    const STYLES = {
+      decision: {
+        shape: 'box',
+        color: { background: '#4285f4', border: '#2f5a99', highlight: { background: '#3367d6', border: '#1e4b82' } },
+        font: { color: '#fff', size: 14, face: 'system-ui, -apple-system, Segoe UI, sans-serif' },
+        borderWidth: 3, margin: 10
       },
-      interaction: { hover: true, zoomView: true, dragView: true },
-      layout:      { improvedLayout: true },
-    }
-  );
+      evidence: {
+        shape: 'ellipse',
+        color: { background: '#246e42', border: '#195331', highlight: { background: '#1f7f49', border: '#195331' } },
+        font: { color: '#fff', size: 12, face: 'system-ui, -apple-system, Segoe UI, sans-serif' },
+        borderWidth: 2
+      },
+      assumption: {
+        shape: 'diamond',
+        color: { background: '#f59e0b', border: '#8a5d06', highlight: { background: '#d97706', border: '#8a5d06' } },
+        font: { color: '#2b3546', size: 12, face: 'system-ui, -apple-system, Segoe UI, sans-serif' },
+        borderWidth: 2
+      }
+    };
 
-  // Show node details when user clicks a node
-  network.on('click', params => {
-    if (params.nodes.length > 0) {
-      const node = nodeMap[params.nodes[0]];
-      if (node) showDetails(node);
-    } else {
+    let network = null;
+    let nodeMap = {};
+
+    function esc(text) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(String(text ?? '')));
+      return d.innerHTML;
+    }
+
+    function wrapLabel(text, maxLen = 22) {
+      if (String(text).length <= maxLen) return String(text);
+      const words = String(text).split(' ');
+      const lines = [];
+      let cur = '';
+      words.forEach(word => {
+        const candidate = cur ? cur + ' ' + word : word;
+        if (candidate.length > maxLen && cur) {
+          lines.push(cur);
+          cur = word;
+        } else {
+          cur = candidate;
+        }
+      });
+      if (cur) lines.push(cur);
+      return lines.join('\n');
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '';
+      try {
+        return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+      } catch {
+        return iso;
+      }
+    }
+
+    function showOverlay(id) {
+      ['overlay-placeholder', 'overlay-loading', 'overlay-error'].forEach(x => {
+        document.getElementById(x).style.display = x === id ? 'flex' : 'none';
+      });
+    }
+
+    async function loadDecisions() {
+      try {
+        const res = await fetch(`${API}/decisions`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        renderDecisions(data.decisions || []);
+      } catch (err) {
+        document.getElementById('decisions-list').innerHTML =
+          `<div class="empty">Could not load decisions. Make sure the server is running.</div>`;
+      }
+    }
+
+    function renderDecisions(decisions) {
+      const select = document.getElementById('decision-select');
+      const list = document.getElementById('decisions-list');
+      if (!decisions.length) {
+        list.innerHTML = '<div class="empty">No decisions found.</div>';
+        select.innerHTML = '<option value="">No decisions available</option>';
+        return;
+      }
+
+      select.innerHTML = '<option value="">Choose a decision…</option>' +
+        decisions.map(d => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+
+      list.innerHTML = `<ul class="decisions-list">` + decisions.map(d => {
+        const status = d.status || 'unknown';
+        const color = STATUS_COLOR[status] || '566173';
+        return `<li>
+          <button type="button" class="dec-item" data-id="${esc(d._id)}">
+            <span class="title">${esc(d.title)}</span>
+            <span class="meta">
+              <span class="badge" style="--c:#${color}">${esc(status.replace(/_/g, ' '))}</span>
+              ${d.proposed_by ? esc(d.proposed_by) : ''}
+            </span>
+          </button>
+        </li>`;
+      }).join('') + '</ul>';
+    }
+
+    async function selectDecision(id) {
+      if (!id) {
+        if (network) network.destroy();
+        network = null;
+        document.querySelectorAll('.dec-item').forEach(x => x.classList.remove('active'));
+        document.getElementById('selected-summary').textContent = 'No decision selected';
+        document.getElementById('graph-stats').innerHTML = '';
+        showOverlay('overlay-placeholder');
+        hideDetails();
+        return;
+      }
+
+      document.querySelectorAll('.dec-item').forEach(x => {
+        x.classList.toggle('active', x.dataset.id === id);
+      });
+      document.getElementById('decision-select').value = id;
+      showOverlay('overlay-loading');
       hideDetails();
+      document.getElementById('graph-stats').innerHTML = '';
+
+      try {
+        const res = await fetch(`${API}/decisions/${id}/graph`);
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.error || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        showOverlay(null);
+        document.getElementById('selected-summary').textContent = data.decision.title;
+        document.getElementById('graph-stats').innerHTML =
+          `<span class="badge" style="--c:#2f5a99">${data.nodes.length} nodes</span>` +
+          `<span class="badge" style="--c:#566173">${data.edges.length} edges</span>`;
+        renderGraph(data);
+      } catch (err) {
+        document.getElementById('overlay-error-msg').textContent = err.message;
+        showOverlay('overlay-error');
+      }
     }
-  });
 
-  // Resize canvas if window resizes
-  window.addEventListener('resize', () => {
-    container.style.height = document.getElementById('graph-wrap').clientHeight + 'px';
-    if (network) network.redraw();
-  });
-}
+    function renderGraph(data) {
+      nodeMap = {};
+      const visNodes = data.nodes.map(node => {
+        nodeMap[node.id] = node;
+        return {
+          id: node.id,
+          label: wrapLabel(node.label),
+          title: node.label,
+          ...(STYLES[node.type] || STYLES.decision),
+          nodeData: node
+        };
+      });
+      const visEdges = data.edges.map((edge, i) => ({
+        id: 'edge_' + i,
+        from: edge.source,
+        to: edge.target,
+        label: edge.relationship.replace(/_/g, ' '),
+        font: { size: 10, color: '#566173', align: 'middle' },
+        arrows: { to: { enabled: true, scaleFactor: 0.7 } },
+        color: { color: '#929baa', highlight: '#566173' },
+        smooth: { type: 'curvedCW', roundness: 0.15 },
+        dashes: edge.relationship === 'depends_on'
+      }));
 
-/* ====================================================================
-   Details panel
-   ==================================================================== */
-function showDetails(node) {
-  document.getElementById('details-hint').style.display    = 'none';
-  document.getElementById('details-content').style.display = 'block';
+      const container = document.getElementById('graph-canvas');
+      if (network) network.destroy();
+      network = new vis.Network(
+        container,
+        { nodes: new vis.DataSet(visNodes), edges: new vis.DataSet(visEdges) },
+        {
+          physics: {
+            enabled: true,
+            solver: 'forceAtlas2Based',
+            forceAtlas2Based: {
+              gravitationalConstant: -80,
+              centralGravity: 0.015,
+              springLength: 160,
+              springConstant: 0.07
+            },
+            stabilization: { iterations: 200, updateInterval: 25 }
+          },
+          interaction: { hover: true, zoomView: true, dragView: true },
+          layout: { improvedLayout: true }
+        }
+      );
 
-  const typeColors = { decision: 'primary', evidence: 'success', assumption: 'warning' };
-  const badge = document.getElementById('detail-badge');
-  badge.className = `badge bg-${typeColors[node.type] || 'secondary'}`;
-  badge.id = 'detail-badge';
-  badge.textContent = node.type.toUpperCase();
+      network.on('click', params => {
+        if (params.nodes.length) {
+          const node = nodeMap[params.nodes[0]];
+          if (node) showDetails(node);
+        } else {
+          hideDetails();
+        }
+      });
+    }
 
-  document.getElementById('detail-title').textContent = node.data.title || node.label;
-  document.getElementById('detail-desc').textContent  =
-    node.data.description || node.data.purpose || '(no description)';
+    function showDetails(node) {
+      document.getElementById('details-hint').style.display = 'none';
+      document.getElementById('details-content').style.display = 'block';
 
-  // Which fields to show per type
-  const FIELDS = {
-    decision:   [['Status', 'status'], ['Proposed by', 'proposed_by'],
-                 ['Decision date', 'decision_date'], ['Purpose', 'purpose']],
-    evidence:   [['Type', 'type'], ['Source', 'source'], ['Created', 'created_at']],
-    assumption: [['Status', 'status'], ['Review date', 'review_date'], ['Created', 'created_at']],
-  };
+      const colors = { decision: '4285f4', evidence: '246e42', assumption: '8a5d06' };
+      const badge = document.getElementById('detail-badge');
+      badge.style.setProperty('--c', '#' + (colors[node.type] || '566173'));
+      badge.textContent = node.type.toUpperCase();
 
-  const tbody = document.getElementById('detail-fields');
-  tbody.innerHTML = '';
-  (FIELDS[node.type] || []).forEach(([label, key]) => {
-    const raw = node.data[key];
-    if (!raw) return;
-    let val = String(raw);
-    // Only apply date formatting to known date fields (avoid false match on 'st-at-us')
-    const DATE_KEYS = new Set(['decision_date', 'review_date', 'created_at', 'updated_at']);
-    if (DATE_KEYS.has(key)) val = fmtDate(raw);
-    if (key === 'status') val = val.replace(/_/g, ' ');
-    tbody.innerHTML += `<tr><td>${esc(label)}</td><td>${esc(val)}</td></tr>`;
-  });
-}
+      document.getElementById('detail-title').textContent = node.data.title || node.label;
+      document.getElementById('detail-desc').textContent =
+        node.data.description || node.data.purpose || '(no description)';
 
-function hideDetails() {
-  document.getElementById('details-hint').style.display    = 'block';
-  document.getElementById('details-content').style.display = 'none';
-}
+      const fields = {
+        decision: [['Status', 'status'], ['Proposed by', 'proposed_by'], ['Decision date', 'decision_date'], ['Purpose', 'purpose']],
+        evidence: [['Type', 'type'], ['Source', 'source'], ['Created', 'created_at']],
+        assumption: [['Status', 'status'], ['Review date', 'review_date'], ['Created', 'created_at']]
+      };
+      const dateKeys = new Set(['decision_date', 'review_date', 'created_at', 'updated_at']);
+      const tbody = document.getElementById('detail-fields');
+      tbody.innerHTML = '';
+      (fields[node.type] || []).forEach(([label, key]) => {
+        const raw = node.data[key];
+        if (!raw) return;
+        let val = String(raw);
+        if (dateKeys.has(key)) val = fmtDate(raw);
+        if (key === 'status') val = val.replace(/_/g, ' ');
+        tbody.innerHTML += `<tr><td>${esc(label)}</td><td>${esc(val)}</td></tr>`;
+      });
+    }
 
-/* ====================================================================
-   Bootstrap
-   ==================================================================== */
-loadDecisions();
-</script>
+    function hideDetails() {
+      document.getElementById('details-hint').style.display = 'block';
+      document.getElementById('details-content').style.display = 'none';
+    }
+
+    document.getElementById('decisions-list').addEventListener('click', event => {
+      const item = event.target.closest('[data-id]');
+      if (item) selectDecision(item.dataset.id);
+    });
+    document.getElementById('decision-select').addEventListener('change', event => {
+      selectDecision(event.target.value);
+    });
+
+    loadDecisions();
+  </script>
 </body>
+
 </html>
