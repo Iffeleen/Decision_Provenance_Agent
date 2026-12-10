@@ -66,6 +66,8 @@
       color: #888;
     }
 
+    [hidden] { display: none !important; }
+
     /* ---- Feature card ---- */
     .feature-card {
       background: #fff;
@@ -211,8 +213,8 @@
   <nav class="navbar px-3 px-md-4">
 
     <span class="navbar-brand mx-auto">Decision Provenance Agent</span>
-    <button type="button" class="btn btn-outline-secondary btn-sm" style="width:120px;"
-      onclick="sessionStorage.removeItem('dpa_user'); location.replace('/login');">Log out</button>
+    <span class="navbar-label me-3" id="who"></span>
+    <button type="button" class="btn btn-outline-secondary btn-sm" style="width:120px;" id="logout-btn">Log out</button>
   </nav>
 
   <!-- Hero -->
@@ -294,6 +296,37 @@
       </p>
       <span class="feature-btn">Open Tasks →</span>
     </a>
+    <a href="/approvals" class="feature-card" style="margin-top:20px;">
+      <div class="feature-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      </div>
+      <div class="feature-title">Approval Chain</div>
+      <p class="feature-desc">
+        Send a decision to its approvers, and approve, reject, or
+        request changes before it becomes final.
+      </p>
+      <span class="feature-btn">Open Approvals →</span>
+    </a>
+    <a href="/admin" class="feature-card" style="margin-top:20px;" id="admin-card" hidden>
+      <div class="feature-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="9" cy="8" r="3" />
+          <path d="M3 20c0-3 3-5 6-5s6 2 6 5" />
+          <path d="M17 11l2 2 3-3" />
+        </svg>
+      </div>
+      <div class="feature-title">User Roles (Admin)</div>
+      <p class="feature-desc">
+        See every user and give them a role: proposer, approver,
+        auditor or admin.
+      </p>
+      <span class="feature-btn">Open Admin →</span>
+    </a>
 
   </div>
 
@@ -337,6 +370,17 @@
     Decision Provenance Agent
   </footer>
 
+  <script>
+    // Eshika RBAC: show who is logged in; the admin card only for admins (the server checks too).
+    const user = JSON.parse(sessionStorage.getItem('dpa_user') || '{}');
+    document.getElementById('who').textContent = user.name ? `${user.name} · ${user.role}` : '';
+    document.getElementById('admin-card').hidden = user.role !== 'admin';
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      sessionStorage.removeItem('dpa_user');
+      location.replace('/login');
+    });
+  </script>
 </body>
 
 </html>

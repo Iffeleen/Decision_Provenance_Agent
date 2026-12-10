@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Employee login — Decision Provenance Agent</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
-  <script>
-    // Already logged in? Skip straight to the home page.
-    if (sessionStorage.getItem('dpa_user')) location.replace('/');
-  </script>
   <style>
     :root {
       --bg: #e4e8ee;
@@ -47,15 +43,28 @@
       display: flex; justify-content: center; align-items: center; gap: 8px;
     }
     .btn:active { box-shadow: var(--inset); }
+    .btn:disabled { opacity: .6; cursor: wait; }
+    [hidden] { display: none !important; }
+    .server-error { color: var(--error); font-size: 14px; text-align: center; min-height: 20px; margin: 12px 0 0; }
+    .switch { text-align: center; margin: 18px 0 0; color: var(--muted); font-size: 14px; }
+    .switch button { border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 2px 4px; }
   </style>
 </head>
 <body>
   <main class="card">
     <div class="logo"><i class="ti ti-briefcase" aria-hidden="true"></i></div>
     <h1>Decision Provenance Agent</h1>
-    <p class="sub">Employee sign in</p>
+    <p class="sub" id="subtitle">Employee sign in</p>
 
     <form id="login-form" novalidate>
+      <div class="field" id="name-field" hidden>
+        <label for="name">Full name</label>
+        <div class="input-wrap">
+          <i class="ti ti-user" aria-hidden="true"></i>
+          <input type="text" id="name" autocomplete="name" placeholder="Nusrat Jamal Eshika" maxlength="100">
+        </div>
+        <small class="error" id="name-error" aria-live="polite"></small>
+      </div>
       <div class="field">
         <label for="email">Work email</label>
         <div class="input-wrap">
@@ -73,32 +82,65 @@
         </div>
         <small class="error" id="password-error" aria-live="polite"></small>
       </div>
-      <button class="btn" type="submit"><i class="ti ti-login-2" aria-hidden="true"></i> Sign in</button>
+      <button class="btn" type="submit" id="submit-btn"><i class="ti ti-login-2" aria-hidden="true"></i> <span id="submit-label">Sign in</span></button>
+      <p class="server-error" id="server-error" role="alert"></p>
     </form>
+    <p class="switch"><span id="switch-text">New here?</span> <button type="button" id="switch-btn">Create an account</button></p>
   </main>
 
   <script>
-    // shortcut: front-end only, so it checks the format, not real accounts; replace with Eshika's role-based login.
-    const email = document.getElementById('email');
-    const password = document.getElementById('password');
+    // Eshika RBAC: real login. The server checks the password and sets a signed login cookie.
+    const $ = (id) => document.getElementById(id);
+    let registering = false;
 
-    document.getElementById('toggle').addEventListener('click', (e) => {
-      const show = password.type === 'password';
-      password.type = show ? 'text' : 'password';
+    $('toggle').addEventListener('click', (e) => {
+      const show = $('password').type === 'password';
+      $('password').type = show ? 'text' : 'password';
       e.currentTarget.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
       e.currentTarget.innerHTML = `<i class="ti ${show ? 'ti-eye-off' : 'ti-eye'}" aria-hidden="true"></i>`;
     });
 
-    document.getElementById('login-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const emailError = email.value.trim() && email.checkValidity() ? '' : 'Enter a valid work email';
-      const passwordError = password.value.length >= 6 ? '' : 'Password must be at least 6 characters';
-      document.getElementById('email-error').textContent = emailError;
-      document.getElementById('password-error').textContent = passwordError;
-      if (emailError || passwordError) return;
+    // Switch between "Sign in" and "Create account"
+    $('switch-btn').addEventListener('click', () => {
+      registering = !registering;
+      $('name-field').hidden = !registering;
+      $('subtitle').textContent = registering ? 'Create an account' : 'Employee sign in';
+      $('submit-label').textContent = registering ? 'Create account' : 'Sign in';
+      $('switch-text').textContent = registering ? 'Already have an account?' : 'New here?';
+      $('switch-btn').textContent = registering ? 'Sign in' : 'Create an account';
+      $('password').autocomplete = registering ? 'new-password' : 'current-password';
+      $('server-error').textContent = '';
+    });
 
-      sessionStorage.setItem('dpa_user', JSON.stringify({ email: email.value.trim(), role: 'employee' }));
-      location.replace('/');
+    $('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = $('name').value.trim();
+      const email = $('email').value.trim();
+      const password = $('password').value;
+      const minPassword = registering ? 8 : 1;
+      $('name-error').textContent = registering && name.length < 2 ? 'Enter your name' : '';
+      $('email-error').textContent = email && $('email').checkValidity() ? '' : 'Enter a valid work email';
+      $('password-error').textContent = password.length >= minPassword ? '' : (registering ? 'Password must be at least 8 characters' : 'Enter your password');
+      $('server-error').textContent = '';
+      if ($('name-error').textContent || $('email-error').textContent || $('password-error').textContent) return;
+
+      $('submit-btn').disabled = true;
+      try {
+        const res = await fetch(registering ? '/api/auth/register' : '/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(registering ? { name, email, password } : { email, password }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) { $('server-error').textContent = body.error || 'Could not sign in'; return; }
+        // Pages use this only to show your name and role; the server never trusts it.
+        sessionStorage.setItem('dpa_user', JSON.stringify(body));
+        location.replace('/');
+      } catch {
+        $('server-error').textContent = 'Cannot reach the server. Is it running?';
+      } finally {
+        $('submit-btn').disabled = false;
+      }
     });
   </script>
 </body>
