@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // Not logged in? Go to the login page first.
+        if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+    </script>
+    <title>User Roles — Decision Provenance Agent</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+
+        :root {
+            --bg: #e4e8ee;
+            --shadow-dark: #c3c9d2;
+            --shadow-light: #ffffff;
+            --text: #2b3546;
+            --muted: #566173;
+            --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+            --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+            --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+            --ok: #246e42;
+            --warn: #8a5d06;
+            --err: #a62d39;
+            --tab-1: #8a5d06;
+            --tab-2: #2f5a99;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--tab-2);
+            outline-offset: 3px;
+        }
+
+        header {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 28px 24px 8px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            margin: 0;
+            flex: 1;
+        }
+
+        .back {
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            box-shadow: var(--raised-sm);
+            color: var(--muted);
+        }
+
+        .picker {
+            max-width: 1180px;
+            margin: 16px auto 0;
+            padding: 0 24px;
+        }
+
+        .picker-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 20px;
+            border-radius: 18px;
+            box-shadow: var(--raised);
+        }
+
+        .picker label {
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .picker select {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        main {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            position: relative;
+            border-radius: 20px;
+            box-shadow: var(--raised);
+            padding: 24px 76px 24px 24px;
+        }
+
+        .tab {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 52px;
+            border-radius: 0 20px 20px 0;
+            display: flex;
+            justify-content: center;
+            padding-top: 16px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .card-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            box-shadow: var(--raised-sm);
+            font-size: 22px;
+        }
+
+        .card h2 {
+            font-size: 17px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .card .hint {
+            color: var(--muted);
+            margin: 0 0 18px;
+            font-size: 14px;
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field>label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        input[type=text],
+        input[type=date],
+        textarea,
+        select {
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            padding: 11px 14px;
+            background: var(--bg);
+            box-shadow: var(--inset);
+            color: var(--text);
+            font: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 76px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 14px;
+            padding: 11px 20px;
+            background: var(--bg);
+            box-shadow: var(--raised-sm);
+            color: var(--tab-1);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:active {
+            box-shadow: var(--inset);
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .msg {
+            margin-top: 12px;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        .msg.ok {
+            color: var(--ok);
+        }
+
+        .msg.err {
+            color: var(--err);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c);
+            box-shadow: var(--inset);
+        }
+
+        .list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 12px;
+        }
+
+        .item {
+            padding: 12px 14px;
+            border-radius: 14px;
+            box-shadow: var(--raised-sm);
+        }
+
+        .item .title {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .item .desc {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 4px 0 0;
+            overflow-wrap: anywhere;
+        }
+
+        .item .meta {
+            font-size: 13px;
+            color: var(--muted);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .empty {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .btn.small {
+            padding: 6px 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .btn.small.danger {
+            color: var(--err);
+        }
+
+        .btn.plain {
+            color: var(--muted);
+        }
+
+        main {
+            grid-template-columns: 1fr;
+            max-width: 860px;
+        }
+
+        .item {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .item .who {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .item select {
+            width: 170px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>User roles</h1>
+        <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+    </header>
+
+    <main>
+        <section class="card" aria-labelledby="users-title">
+            <div class="tab" style="background: var(--tab-2)" aria-hidden="true">1</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-users" aria-hidden="true"></i></div>
+                <h2 id="users-title">Users</h2>
+            </div>
+            <p class="hint">Proposers create and submit decisions. Approvers review them. Auditors can only view.
+                Admins manage roles. A role changes as soon as you pick it.</p>
+            <ul class="list" id="user-list"></ul>
+            <div class="msg" id="msg" role="status"></div>
+        </section>
+    </main>
+
+    <script>
+        const API = '/api';
+        const me = JSON.parse(sessionStorage.getItem('dpa_user') || '{}');
+        const ROLES = ['proposer', 'approver', 'auditor', 'admin'];
+        const $ = (id) => document.getElementById(id);
+
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (c) =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function setMsg(text, ok) {
+            $('msg').textContent = text;
+            $('msg').className = 'msg ' + (ok ? 'ok' : 'err');
+        }
+
+        async function loadUsers() {
+            const res = await fetch(API + '/users').catch(() => null);
+            const body = res ? await res.json().catch(() => ({})) : { error: 'Cannot reach the server. Is it running?' };
+            if (!res || !res.ok) { setMsg(body.error || 'Could not load users', false); return; }
+            $('user-list').innerHTML = body.users.map((u) => `<li class="item">
+      <div class="who"><div class="title">${esc(u.name)}${u._id === me._id ? ' (you)' : ''}</div><div class="desc">${esc(u.email)}</div></div>
+      <select id="role-${esc(u._id)}" data-id="${esc(u._id)}" aria-label="Role for ${esc(u.name)}" ${u._id === me._id ? 'disabled' : ''}>
+        ${ROLES.map((r) => `<option value="${r}" ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}
+      </select>
+    </li>`).join('');
+        }
+
+        $('user-list').addEventListener('change', async (e) => {
+            const select = e.target.closest('select');
+            if (!select) return;
+            const res = await fetch(`${API}/users/${select.dataset.id}/role`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role: select.value }),
+            }).catch(() => null);
+            const body = res ? await res.json().catch(() => ({})) : {};
+            setMsg(res && res.ok ? `${body.name} is now ${body.role}.` : (body.error || 'Could not change the role'), res && res.ok);
+            if (!res || !res.ok) loadUsers();  // put the old value back
+        });
+
+        loadUsers();
+    </script>
+</body>
+
+</html>

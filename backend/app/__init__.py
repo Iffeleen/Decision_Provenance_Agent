@@ -1,6 +1,6 @@
 import os
 
-from flask import Flask, jsonify, send_from_directory
+from flask import Flask, jsonify, redirect, request, send_from_directory
 from flask_cors import CORS
 
 from .config import Config
@@ -42,6 +42,29 @@ def create_app():
     from .routes.task_routes import task_bp
     app.register_blueprint(task_bp)
 
+    # Eshika: role-based access (login, roles) and approval chain
+    from .routes.auth_routes import auth_bp
+    from .routes.approval_routes import approval_bp
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(approval_bp)
+
+    from .auth import current_user
+    open_paths = ('/login', '/api/health', '/api/auth/login', '/api/auth/register', '/api/auth/logout')
+
+    @app.before_request
+    def require_login():
+        """Eshika RBAC: every page and API call needs a login, and auditors can only read."""
+        if request.path in open_paths or request.method == 'OPTIONS':
+            return None
+        user = current_user()
+        if user is None:
+            if request.path.startswith('/api'):
+                return jsonify({'error': 'Please log in first'}), 401
+            return redirect('/login')
+        if user['role'] == 'auditor' and request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
+            return jsonify({'error': 'Auditors can only view records'}), 403
+        return None
+
     # Serve the frontend from the root URL so http://127.0.0.1:1455/ shows the UI
     frontend_dir = os.path.abspath(
         os.path.join(os.path.dirname(__file__), '..', '..', 'frontend')
@@ -81,5 +104,17 @@ def create_app():
         if not os.path.isdir(frontend_dir):
             return jsonify({'message': 'Frontend directory not found.'}), 200
         return send_from_directory(frontend_dir, 'tasks.html')
+
+    @app.route('/approvals')
+    def serve_approvals():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'approvals.html')
+
+    @app.route('/admin')
+    def serve_admin():
+        if current_user()['role'] != 'admin':  # require_login already made sure someone is logged in
+            return redirect('/')
+        return send_from_directory(frontend_dir, 'admin.html')
 
     return app

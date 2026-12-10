@@ -24,8 +24,12 @@ class Config:
     # Debug mode (set to False in production)
     DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
 
-    # Flask secret key (not critical for this API, but good practice)
+    # Flask secret key: signs the login cookie, so set a long random one in .env
     SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-change-this-in-production')
+
+    # Login cookie: not readable by JavaScript, not sent from other websites' forms
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = 'Lax'
 
     # Largest upload Flask accepts (evidence files); bigger requests get a 413
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024

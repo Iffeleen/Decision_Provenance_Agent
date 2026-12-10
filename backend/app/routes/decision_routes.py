@@ -8,8 +8,9 @@ Reading decisions (GET) lives in graph_routes.py.
 """
 from datetime import datetime, timezone
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
+from ..auth import roles_required
 from ..db import get_db
 from .graph_routes import serialize_doc
 
@@ -31,6 +32,7 @@ def clean_text(data, field):
 
 
 @decision_bp.route('/decisions', methods=['POST'])
+@roles_required('proposer', 'admin')  # Eshika RBAC
 def create_decision():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -60,7 +62,8 @@ def create_decision():
         return jsonify({'errors': errors}), 400
 
     now = datetime.now(timezone.utc)
-    decision.update({'status': 'draft', 'created_at': now, 'updated_at': now})
+    decision.update({'status': 'draft', 'created_by': g.user['_id'],  # Eshika: owner, for the approval chain
+                     'created_at': now, 'updated_at': now})
     get_db().decisions.insert_one(decision)
     return jsonify(serialize_doc(decision)), 201
 

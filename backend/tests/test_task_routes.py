@@ -27,10 +27,15 @@ class TaskRoutesTest(unittest.TestCase):
         self.db = mongomock.MongoClient().db
         patches = [mock.patch(f'app.routes.{m}.get_db', return_value=self.db)
                    for m in ('graph_routes', 'task_routes')]
+        patches.append(mock.patch('app.auth.get_db', return_value=self.db))  # Eshika: login check
         for p in patches:
             p.start()
             self.addCleanup(p.stop)
         self.client = create_app().test_client()
+        # Eshika RBAC: every API call needs a logged-in user, so log in as a proposer
+        user_id = self.db.users.insert_one({'name': 'Tester', 'email': 't@co.com', 'role': 'proposer'}).inserted_id
+        with self.client.session_transaction() as sess:
+            sess['user_id'] = str(user_id)
         self.decision_id = str(self.db.decisions.insert_one({'title': 'Switch cloud vendor'}).inserted_id)
 
     def create_task(self, **overrides):
