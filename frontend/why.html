@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>Why did we do this? — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <style>
+    :root {
+      --bg: #e4e8ee;
+      --shadow-dark: #c3c9d2;
+      --shadow-light: #ffffff;
+      --text: #2b3546;
+      --muted: #566173;
+      --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+      --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+      --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+      --evidence: #246e42;
+      --warn: #8a5d06;
+      --err: #a62d39;
+      --tab-1: #2f5a99;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    :focus-visible { outline: 2px solid var(--tab-1); outline-offset: 3px; }
+
+    header {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px 8px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    header h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; min-width: 200px; }
+
+    .back, .btn {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 12px;
+      background: var(--bg);
+      box-shadow: var(--raised-sm);
+      color: var(--muted);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .btn { color: var(--tab-1); font-weight: 600; }
+    .btn:active { box-shadow: var(--inset); }
+    .btn[disabled] { opacity: 0.6; cursor: default; }
+    .btn.ok { color: var(--evidence); }
+
+    .picker { max-width: 1180px; margin: 16px auto 0; padding: 0 24px; }
+
+    .picker-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: 18px;
+      box-shadow: var(--raised);
+    }
+
+    .picker label { font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+    .picker select { flex: 1; min-width: 220px; }
+
+    select, input[type=text], input[type=date], textarea {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      background: var(--bg);
+      box-shadow: var(--inset);
+      color: var(--text);
+      font: inherit;
+    }
+
+    #selected-summary { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
+    #action-error { color: var(--err); font-size: 13px; width: 100%; }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+
+    .card {
+      position: relative;
+      border-radius: 20px;
+      box-shadow: var(--raised);
+      padding: 22px 24px;
+      margin-bottom: 24px;
+      min-width: 0;
+    }
+
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--raised-sm);
+      font-size: 22px;
+      flex-shrink: 0;
+      color: var(--c, var(--tab-1));
+    }
+
+    .card h2 { font-size: 17px; font-weight: 600; margin: 0; flex: 1; overflow-wrap: anywhere; }
+    .hint { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c, var(--muted));
+      box-shadow: var(--inset);
+      white-space: nowrap;
+    }
+
+    .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+    .empty.big { text-align: center; padding: 40px 12px; }
+    .empty.big i { font-size: 44px; color: var(--tab-1); opacity: 0.55; display: block; }
+
+    .spinner {
+      width: 34px; height: 34px; margin: 0 auto 8px;
+      border: 4px solid rgba(47, 90, 153, 0.15);
+      border-top-color: var(--tab-1);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .notice {
+      padding: 10px 14px;
+      border-radius: 14px;
+      box-shadow: var(--inset);
+      color: var(--warn);
+      font-size: 13px;
+      margin: 0 0 14px;
+    }
+
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    @media (max-width: 650px) { .card { padding: 18px 16px; } main { padding: 16px; } }
+
+    .fields { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 16px; margin: 10px 0 0; font-size: 14px; }
+    .fields dt { color: var(--muted); font-weight: 600; }
+    .fields dd { margin: 0; overflow-wrap: anywhere; }
+    @media (max-width: 650px) { .fields { grid-template-columns: 1fr; gap: 2px; } .fields dd { margin-bottom: 8px; } }
+    .list { display: grid; gap: 12px; margin-top: 10px; }
+    .item { padding: 12px 16px; border-radius: 14px; box-shadow: var(--inset); min-width: 0; }
+    .item .t { font-weight: 600; overflow-wrap: anywhere; }
+    .item .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .item p { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+    .link { color: var(--tab-1); font-weight: 600; text-decoration: none; font-size: 13px; }
+    details.tr summary { cursor: pointer; color: var(--tab-1); font-weight: 600; font-size: 13px; margin-top: 8px; }
+    .transcript { white-space: pre-wrap; max-height: 320px; overflow: auto; font-size: 14px; margin-top: 8px; }
+    .round { margin-top: 14px; }
+    .round h3 { font-size: 14px; margin: 0 0 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .diff { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+    @media (max-width: 650px) { .diff { grid-template-columns: 1fr; } }
+    .diff .col { padding: 10px 14px; border-radius: 14px; box-shadow: var(--inset); font-size: 14px; overflow-wrap: anywhere; }
+    .diff .col b { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    form.add { display: grid; gap: 10px; margin-top: 12px; }
+    form.add label { font-size: 13px; font-weight: 600; color: var(--muted); }
+    form.add .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 650px) { form.add .row { grid-template-columns: 1fr; } }
+    #t-error { color: var(--err); font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Why did we do this?</h1>
+    <a class="back" id="nav-other" href="#"><i class="ti ti-timeline" aria-hidden="true"></i> Timeline</a>
+    <a class="back" id="nav-graph" href="/graph"><i class="ti ti-affiliate" aria-hidden="true"></i> Graph view</a>
+    <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+  </header>
+
+  <section class="picker" aria-label="Choose a decision">
+    <div class="picker-inner">
+      <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+      <select id="decision-select"><option value="">Loading decisions…</option></select>
+      <div id="selected-summary" aria-live="polite"></div>
+      <button class="btn ok" type="button" id="implement-btn" hidden><i class="ti ti-rocket" aria-hidden="true"></i> Mark as implemented</button>
+      <div id="action-error" role="alert" hidden></div>
+    </div>
+  </section>
+
+  <main id="content">
+    <div class="empty big"><i class="ti ti-help-circle" aria-hidden="true"></i><p>Select a decision to see why it was made</p></div>
+  </main>
+
+  <script>
+    const API = '/api';
+    const STATUS_COLOR = {
+      approved: '#246e42', implemented: '#246e42', in_progress: '#2f5a99', pending: '#8a5d06',
+      rejected: '#a62d39', changes_requested: '#a62d39', draft: '#566173', active: '#246e42',
+      validated: '#246e42', invalid: '#a62d39', completed: '#246e42'
+    };
+    const me = JSON.parse(sessionStorage.getItem('dpa_user') || '{}');
+    let current = null;       // id of the selected decision
+
+    function esc(text) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(String(text ?? '')));
+      return d.innerHTML;
+    }
+    function label(s) { return String(s ?? '').replace(/_/g, ' '); }
+    function fmtDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+    function fmtDateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    function badge(text, color) {
+      return `<span class="badge" style="--c:${color || '#566173'}">${esc(label(text))}</span>`;
+    }
+    function statusBadge(s) { return badge(s || 'draft', STATUS_COLOR[s]); }
+
+    // Every call goes through here: a 401 means the login expired.
+    async function api(path, options) {
+      const res = await fetch(API + path, options);
+      if (res.status === 401) { sessionStorage.removeItem('dpa_user'); location.replace('/login'); }
+      const body = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, body };
+    }
+
+    async function loadDecisionList() {
+      const sel = document.getElementById('decision-select');
+      const { ok, body } = await api('/decisions');
+      if (!ok) { sel.innerHTML = '<option value="">Could not load decisions</option>'; return; }
+      const list = (body.decisions || []).filter(d => d.title);
+      sel.innerHTML = '<option value="">Choose a decision…</option>' +
+        list.map(d => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+      const linked = new URLSearchParams(location.search).get('decision');
+      if (linked && list.some(d => d._id === linked)) { sel.value = linked; choose(linked); }
+    }
+
+    function updateNav(id) {
+      document.getElementById('nav-other').href = id ? `/timeline?decision=${encodeURIComponent(id)}` : '/timeline';
+      document.getElementById('nav-graph').href = id ? `/graph?decision=${encodeURIComponent(id)}` : '/graph';
+    }
+
+    function showSummary(dec) {
+      const sample = dec.sample ? badge('sample data', '#8a5d06') : '';
+      document.getElementById('selected-summary').innerHTML = `${statusBadge(dec.status)} ${sample}`;
+      document.getElementById('implement-btn').hidden = !dec.can_implement;
+    }
+
+    async function implement() {
+      const errEl = document.getElementById('action-error');
+      errEl.hidden = true;
+      if (!confirm('Mark this decision as implemented? This is recorded permanently in its history.')) return;
+      const btn = document.getElementById('implement-btn');
+      btn.disabled = true;
+      const { ok, body } = await api(`/decisions/${current}/implement`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      btn.disabled = false;
+      if (!ok) { errEl.textContent = body.error || 'Could not mark as implemented'; errEl.hidden = false; return; }
+      choose(current);
+    }
+
+    document.getElementById('decision-select').addEventListener('change', e => choose(e.target.value));
+    document.getElementById('implement-btn').addEventListener('click', implement);
+    updateNav(null);
+    loadDecisionList();
+
+    function field(name, value) {
+      return `<dt>${esc(name)}</dt><dd>${value ? esc(value) : '<span class="muted">Not recorded</span>'}</dd>`;
+    }
+    function card(icon, color, title, hint, inner) {
+      return `<section class="card"><div class="card-head">
+        <div class="card-icon" style="--c:${color}"><i class="ti ${icon}" aria-hidden="true"></i></div><h2>${title}</h2></div>
+        ${hint ? `<p class="hint">${hint}</p>` : ''}${inner}</section>`;
+    }
+
+    function reasonsHtml(r, impl) {
+      const c = r.current;
+      let html = `<p class="notice">${esc(r.note)}</p>
+        <dl class="fields">
+          ${field('Title', c.title)}${field('Description', c.description)}${field('Purpose / objective', c.purpose)}
+          ${field('Importance', c.importance)}${field('Proposed by', c.proposed_by)}
+          ${field('Decision date', fmtDate(c.decision_date))}
+          <dt>Status</dt><dd>${statusBadge(c.status)}${impl ? ` <span class="muted small">by ${esc(impl.by || 'unknown')} on ${esc(fmtDateTime(impl.at))}</span>` : ''}</dd>
+        </dl>`;
+      if (r.original_recorded) {
+        const o = r.original;
+        html += `<h3 style="font-size:14px;margin:18px 0 0">Original wording</h3>
+          <dl class="fields">${field('Title', o.title)}${field('Description', o.description)}
+          ${field('Purpose / objective', o.purpose)}${field('Importance', o.importance)}</dl>`;
+      }
+      if (r.edits.length) {
+        html += `<h3 style="font-size:14px;margin:18px 0 0">Edits since (${r.edits.length})</h3>` + r.edits.map(e =>
+          `<div class="item" style="margin-top:10px"><div class="meta">${esc(fmtDateTime(e.at))} · ${esc(e.actor || 'Unknown user')}</div>` +
+          Object.entries(e.changes).map(([k, v]) => `<div class="diff"><div class="col"><b>${esc(label(k))} — before</b>${esc(v.from)}</div>
+            <div class="col"><b>${esc(label(k))} — after</b>${esc(v.to)}</div></div>`).join('') + '</div>').join('');
+      }
+      return html;
+    }
+
+    function evidenceHtml(list) {
+      if (!list.length) return '<div class="empty">No evidence has been attached to this decision.</div>';
+      return '<div class="list">' + list.map(e => {
+        const rel = e.relevance && e.relevance.status && e.relevance.status !== 'not_checked'
+          ? badge(e.relevance.status === 'relevant' ? 'relevant' : 'possibly unrelated', e.relevance.status === 'relevant' ? '#246e42' : '#8a5d06') : '';
+        return `<div class="item"><div class="t">${esc(e.title)}</div>
+          <div class="meta">${badge(e.type || 'evidence', '#2f5a99')}${rel}
+            ${e.source ? `<span>Source: ${esc(e.source)}</span>` : ''}
+            ${e.created_at ? `<span>${esc(fmtDate(e.created_at))}</span>` : ''}${e.sample ? badge('sample data', '#8a5d06') : ''}</div>
+          ${e.description ? `<p>${esc(e.description)}</p>` : ''}
+          ${e.has_file ? `<p><a class="link" href="${esc(e.download_url)}"><i class="ti ti-download" aria-hidden="true"></i> ${esc(e.original_filename || 'Download file')}</a></p>` : ''}</div>`;
+      }).join('') + '</div>';
+    }
+
+    function meetingsHtml(list) {
+      const body = list.length ? '<div class="list">' + list.map(m => `<div class="item">
+        <div class="t">${esc(m.title)}</div>
+        <div class="meta">${m.meeting_date ? `<span>${esc(fmtDate(m.meeting_date))}</span>` : '<span>Date not recorded</span>'}
+          ${m.attendees.length ? `<span>${esc(m.attendees.join(', '))}</span>` : ''}
+          <span>Source: ${esc(m.source)}${m.added_by ? ' · added by ' + esc(m.added_by) : ''}</span>${m.sample ? badge('sample data', '#8a5d06') : ''}</div>
+        <details class="tr"><summary>Show transcript</summary><div class="transcript">${esc(m.transcript)}</div></details></div>`).join('') + '</div>'
+        : '<div class="empty">No meeting transcripts are linked to this decision.</div>';
+      const form = me.role === 'auditor' ? '' : `<details class="tr" style="margin-top:14px"><summary><i class="ti ti-plus" aria-hidden="true"></i> Add a transcript</summary>
+        <form class="add" id="t-form" novalidate>
+          <div><label for="t-title">Meeting title</label><input type="text" id="t-title" maxlength="200"></div>
+          <div class="row"><div><label for="t-date">Meeting date (optional)</label><input type="date" id="t-date"></div>
+            <div><label for="t-att">Attendees (comma separated)</label><input type="text" id="t-att"></div></div>
+          <div><label for="t-text">Transcript text</label><textarea id="t-text" rows="6"></textarea></div>
+          <div><label for="t-file">…or a .txt file</label><input type="file" id="t-file" accept=".txt"></div>
+          <div id="t-error" role="alert"></div>
+          <div><button class="btn" type="submit"><i class="ti ti-upload" aria-hidden="true"></i> Save transcript</button></div>
+        </form></details>`;
+      return body + form;
+    }
+
+    function assumptionsHtml(list) {
+      if (!list.length) return '<div class="empty">No assumptions were recorded for this decision.</div>';
+      return '<div class="list">' + list.map(a => `<div class="item"><div class="t">${esc(a.title)}</div>
+        <div class="meta">${statusBadge(a.status)}${a.review_date ? `<span>Review by ${esc(fmtDate(a.review_date))}</span>` : ''}
+          ${a.created_at ? `<span>Added ${esc(fmtDate(a.created_at))}</span>` : ''}</div>
+        ${a.description ? `<p>${esc(a.description)}</p>` : ''}</div>`).join('') + '</div>';
+    }
+
+    const ACTION_COLOR = { approved: '#246e42', rejected: '#a62d39', changes_requested: '#8a5d06' };
+    function approvalsHtml(a) {
+      let html = a.note ? `<p class="notice">${esc(a.note)}</p>` : '';
+      html += a.rounds.map(r => `<div class="round"><h3>Round ${r.round}
+          ${r.resubmission ? badge('resubmitted', '#8a5d06') : ''}
+          <span class="muted small">${r.submitted_at ? 'Submitted ' + esc(fmtDateTime(r.submitted_at)) + (r.submitted_by ? ' by ' + esc(r.submitted_by) : '') : 'Submission not recorded'}</span></h3>
+        ${r.approvers.length ? `<div class="muted small">Approvers: ${esc(r.approvers.join(' → '))}</div>` : ''}
+        <div class="list">${r.reviews.length ? r.reviews.map(v => `<div class="item"><div class="t">${esc(v.approver || 'Unknown')} ${badge(v.action, ACTION_COLOR[v.action])}</div>
+          <div class="meta">${esc(fmtDateTime(v.at))}</div>${v.comment ? `<p>“${esc(v.comment)}”</p>` : ''}</div>`).join('')
+          : '<div class="empty">No review recorded in this round yet.</div>'}</div></div>`).join('');
+      if (a.current_steps.length) {
+        html += `<div class="round"><h3>Current approval chain</h3><div class="list">` + a.current_steps.map(s => `<div class="item">
+          <div class="t">${s.order}. ${esc(s.approver)} ${statusBadge(s.status)}</div>
+          <div class="meta">${s.acted_at ? esc(fmtDateTime(s.acted_at)) : 'Not acted yet'}</div>
+          ${s.comment ? `<p>“${esc(s.comment)}”</p>` : ''}</div>`).join('') + '</div></div>';
+      }
+      return html || '<div class="empty">No approval information.</div>';
+    }
+
+    function render(d) {
+      showSummary(d.decision);
+      document.getElementById('content').innerHTML =
+        (d.history_recorded ? '' : '<p class="notice">Detailed history was not recorded for this decision before activity logging was added. Sections show the information that is on record.</p>') +
+        card('ti-bulb', '#2f5a99', 'Original reasons and objectives', 'Why the decision was proposed and what it aims to achieve.', reasonsHtml(d.reasons, d.implemented)) +
+        card('ti-files', '#246e42', `Supporting evidence (${d.evidence.length})`, 'Documents and files attached to this decision.', evidenceHtml(d.evidence)) +
+        card('ti-microphone-2', '#246e42', `Meeting transcripts (${d.meetings.length})`, 'What was discussed in related meetings.', meetingsHtml(d.meetings)) +
+        card('ti-checklist', '#8a5d06', `Assumptions (${d.assumptions.length})`, 'What had to be true for this decision to make sense.', assumptionsHtml(d.assumptions)) +
+        card('ti-shield-check', '#2f5a99', 'Approval history', 'Who approved, rejected or asked for changes, with their comments.', approvalsHtml(d.approvals)) +
+        `<p><a class="btn" href="/timeline?decision=${encodeURIComponent(d.decision._id)}"><i class="ti ti-timeline" aria-hidden="true"></i> See the full history timeline</a></p>`;
+      const form = document.getElementById('t-form');
+      if (form) form.addEventListener('submit', saveTranscript);
+    }
+
+    async function saveTranscript(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('t-error');
+      errEl.textContent = '';
+      const fd = new FormData();
+      fd.append('title', document.getElementById('t-title').value);
+      fd.append('meeting_date', document.getElementById('t-date').value);
+      fd.append('attendees', document.getElementById('t-att').value);
+      fd.append('transcript', document.getElementById('t-text').value);
+      const file = document.getElementById('t-file').files[0];
+      if (file) fd.append('file', file);
+      const { ok, body } = await api(`/decisions/${current}/meetings`, { method: 'POST', body: fd });
+      if (!ok) { errEl.textContent = body.error || 'Could not save the transcript'; return; }
+      choose(current);
+    }
+
+    async function choose(id) {
+      current = id || null;
+      updateNav(current);
+      history.replaceState(null, '', current ? `/why?decision=${encodeURIComponent(current)}` : '/why');
+      document.getElementById('action-error').hidden = true;
+      document.getElementById('implement-btn').hidden = true;
+      const content = document.getElementById('content');
+      if (!current) {
+        document.getElementById('selected-summary').innerHTML = '';
+        content.innerHTML = '<div class="empty big"><i class="ti ti-help-circle" aria-hidden="true"></i><p>Select a decision to see why it was made</p></div>';
+        return;
+      }
+      content.innerHTML = '<div class="empty big"><div class="spinner" aria-label="Loading"></div><p>Loading…</p></div>';
+      const { ok, body } = await api(`/decisions/${current}/why`);
+      if (current !== id) return;   // user picked another decision meanwhile
+      if (!ok) {
+        content.innerHTML = `<div class="empty big"><i class="ti ti-alert-circle" aria-hidden="true"></i><p>${esc(body.error || 'Could not load this decision')}</p></div>`;
+        return;
+      }
+      render(body);
+    }
+  </script>
+</body>
+
+</html>

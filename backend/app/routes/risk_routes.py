@@ -11,6 +11,7 @@ from statistics import pstdev
 import requests
 from flask import Blueprint, jsonify, request
 
+from .. import activity
 from ..db import get_db
 from .graph_routes import parse_object_id, serialize_doc
 
@@ -90,6 +91,10 @@ def run_risk_assessment(decision_id):
         'created_at': datetime.now(timezone.utc),
     }
     db.risk_assessments.insert_one(assessment)
+    activity.log_activity(db, oid, activity.RISK_ASSESSED,
+                          f"Market risk assessed ({base}/{quote}, {days} days): {level} risk",
+                          {'ref_id': str(assessment['_id']), 'risk_level': level,
+                           'volatility_percent': volatility, 'pair': f'{base}/{quote}'})
     return jsonify(serialize_doc(assessment)), 201
 
 

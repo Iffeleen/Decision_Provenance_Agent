@@ -48,6 +48,14 @@ def create_app():
     app.register_blueprint(auth_bp)
     app.register_blueprint(approval_bp)
 
+    # Pritam: full text search
+    from .routes.search_routes import search_bp
+    app.register_blueprint(search_bp)
+
+    # Pritam: "Why Did We Do This?" query and decision history timeline
+    from .routes.provenance_routes import provenance_bp
+    app.register_blueprint(provenance_bp)
+
     from .auth import current_user
     open_paths = ('/login', '/api/health', '/api/auth/login', '/api/auth/register', '/api/auth/logout')
 
@@ -110,6 +118,24 @@ def create_app():
         if not os.path.isdir(frontend_dir):
             return jsonify({'message': 'Frontend directory not found.'}), 200
         return send_from_directory(frontend_dir, 'approvals.html')
+
+    @app.route('/search')
+    def serve_search():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'search.html')
+
+    @app.route('/why')
+    def serve_why():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'why.html')
+
+    @app.route('/timeline')
+    def serve_timeline():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'timeline.html')
 
     @app.route('/admin')
     def serve_admin():
