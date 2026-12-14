@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, g, jsonify, request
 
 from ..auth import roles_required
+from .. import activity
 from ..db import get_db
 from .graph_routes import serialize_doc
 
@@ -64,7 +65,13 @@ def create_decision():
     now = datetime.now(timezone.utc)
     decision.update({'status': 'draft', 'created_by': g.user['_id'],  # Eshika: owner, for the approval chain
                      'created_at': now, 'updated_at': now})
-    get_db().decisions.insert_one(decision)
+    db = get_db()
+    db.decisions.insert_one(decision)
+    # Pritam (Module 3): keep the original wording so "Why?" can show it after later edits.
+    activity.log_activity(
+        db, decision['_id'], activity.DECISION_CREATED,
+        f"Decision created: {decision['title']}",
+        {'original': {f: decision[f] for f in ('title', 'description', 'purpose', 'proposed_by', 'importance')}})
     return jsonify(serialize_doc(decision)), 201
 
 
