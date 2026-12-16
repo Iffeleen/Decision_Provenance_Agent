@@ -31,5 +31,6 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
 
-    # Largest upload Flask accepts (evidence files); bigger requests get a 413
-    MAX_CONTENT_LENGTH = 10 * 1024 * 1024
+    # Largest request Flask accepts; bigger requests get a 413. Sized for meeting recordings
+    # (100 MB, plus room for the form fields). Evidence files keep their own 10 MB limit.
+    MAX_CONTENT_LENGTH = 101 * 1024 * 1024
