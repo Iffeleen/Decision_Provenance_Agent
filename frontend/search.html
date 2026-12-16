@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>Full Text Search — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <style>
+    :root {
+      --bg: #e4e8ee;
+      --shadow-dark: #c3c9d2;
+      --shadow-light: #ffffff;
+      --text: #2b3546;
+      --muted: #566173;
+      --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+      --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+      --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+      --evidence: #246e42;
+      --err: #a62d39;
+      --tab-1: #2f5a99;
+    }
+
+    * { box-sizing: border-box; }
+
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    :focus-visible { outline: 2px solid var(--tab-1); outline-offset: 3px; }
+
+    header {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px 8px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    header h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; }
+
+    .back {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      box-shadow: var(--raised-sm);
+      color: var(--muted);
+    }
+
+    .picker { max-width: 1180px; margin: 16px auto 0; padding: 0 24px; }
+
+    .picker-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: 18px;
+      box-shadow: var(--raised);
+    }
+
+    .picker label { font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+
+    .picker input {
+      flex: 1;
+      min-width: 220px;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      background: var(--bg);
+      box-shadow: var(--inset);
+      color: var(--text);
+      font: inherit;
+    }
+
+    .go {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      background: var(--bg);
+      box-shadow: var(--raised-sm);
+      color: var(--tab-1);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .go:active { box-shadow: var(--inset); }
+
+    #summary { color: var(--muted); font-size: 14px; width: 100%; }
+    #form-error { color: var(--err); font-size: 13px; width: 100%; }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+
+    .card {
+      position: relative;
+      border-radius: 20px;
+      box-shadow: var(--raised);
+      padding: 20px 24px;
+      margin-bottom: 22px;
+      min-width: 0;
+    }
+
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--raised-sm);
+      font-size: 22px;
+      flex-shrink: 0;
+      color: var(--tab-1);
+    }
+
+    .card h2 { font-size: 17px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c, var(--muted));
+      box-shadow: var(--inset);
+    }
+
+    .snippet { margin: 8px 0 0; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+    .snippet .lbl {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-right: 6px;
+    }
+
+    .transcript {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      box-shadow: var(--inset);
+    }
+
+    .transcript .t-head { font-size: 13px; font-weight: 600; color: var(--evidence); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .transcript .t-sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+    .transcript p { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+
+    mark { background: rgba(66, 133, 244, 0.22); color: inherit; padding: 0 2px; border-radius: 4px; }
+
+    .open {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 14px 8px 0 0;
+      padding: 8px 14px;
+      border-radius: 12px;
+      box-shadow: var(--raised-sm);
+      color: var(--tab-1);
+      font-weight: 600;
+      font-size: 14px;
+      text-decoration: none;
+    }
+
+    .open:active { box-shadow: var(--inset); }
+
+    .empty { color: var(--muted); text-align: center; padding: 36px 12px; }
+    .empty i { font-size: 44px; color: var(--tab-1); opacity: 0.55; display: block; }
+    .empty p { margin: 8px 0 0; }
+
+    .section-label { color: var(--muted); font-size: 13px; font-weight: 600; margin: 8px 0 12px; }
+
+    @media (max-width: 650px) {
+      header { flex-wrap: wrap; }
+      .card { padding: 18px 16px; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Full text search</h1>
+    <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+  </header>
+
+  <section class="picker" aria-label="Search decisions and transcripts">
+    <form class="picker-inner" id="search-form" role="search" novalidate>
+      <label for="q"><i class="ti ti-search" aria-hidden="true"></i> Search</label>
+      <input type="search" id="q" maxlength="100" autocomplete="off"
+        placeholder="Keyword or phrase, e.g. cloud, maintenance contract, rollback">
+      <button class="go" type="submit"><i class="ti ti-search" aria-hidden="true"></i> Search</button>
+      <div id="form-error" role="alert" hidden></div>
+      <div id="summary" aria-live="polite">Search decisions and meeting transcripts</div>
+    </form>
+  </section>
+
+  <main>
+    <div id="results">
+      <div class="empty"><i class="ti ti-search" aria-hidden="true"></i><p>Enter a keyword or phrase to begin</p></div>
+    </div>
+  </main>
+
+  <script>
+    const STATUS_COLOR = {
+      draft: '#566173', pending: '#8a5d06', in_review: '#8a5d06', in_progress: '#2f5a99',
+      approved: '#246e42', implemented: '#246e42', rejected: '#a62d39', changes_requested: '#a62d39'
+    };
+    const qInput = document.getElementById('q');
+    const resultsEl = document.getElementById('results');
+    const summaryEl = document.getElementById('summary');
+    const errEl = document.getElementById('form-error');
+
+    function esc(text) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(String(text ?? '')));
+      return d.innerHTML;
+    }
+    // Escape first, then wrap each search word in <mark> (case-insensitive).
+    function hl(text, terms) {
+      let out = esc(text);
+      [...terms].sort((a, b) => b.length - a.length).forEach(t => {
+        const safe = esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        out = out.replace(new RegExp(safe, 'gi'), m => `<mark>${m}</mark>`);
+      });
+      return out;
+    }
+    function fmtDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+    function label(s) { return String(s ?? '').replace(/_/g, ' '); }
+
+    function emptyBox(icon, msg, sub) {
+      return `<div class="empty"><i class="ti ${icon}" aria-hidden="true"></i><p>${msg}</p>${sub ? `<p>${sub}</p>` : ''}</div>`;
+    }
+
+    function transcriptHtml(m, terms) {
+      const sub = [fmtDate(m.meeting_date), (m.attendees || []).join(', ')].filter(Boolean).map(esc).join(' · ');
+      return `<div class="transcript">
+        <div class="t-head"><i class="ti ti-microphone-2" aria-hidden="true"></i>${hl(m.title, terms)}
+          ${sub ? `<span class="t-sub">${sub}</span>` : ''}</div>
+        <p>${hl(m.excerpt || '', terms)}</p></div>`;
+    }
+
+    function decisionHtml(r, terms) {
+      const meta = [
+        r.status ? `<span class="badge" style="--c:${STATUS_COLOR[r.status] || '#566173'}">${esc(label(r.status))}</span>` : '',
+        r.proposed_by ? `<span>Proposed by ${esc(r.proposed_by)}</span>` : '',
+        r.decision_date ? `<span><i class="ti ti-calendar" aria-hidden="true"></i> ${esc(fmtDate(r.decision_date))}</span>` : ''
+      ].join('');
+      const snippets = r.matches.filter(m => m.field !== 'Title')
+        .map(m => `<p class="snippet"><span class="lbl">${esc(m.field)}</span>${hl(m.excerpt, terms)}</p>`).join('');
+      return `<article class="card">
+        <div class="card-head">
+          <div class="card-icon"><i class="ti ti-target-arrow" aria-hidden="true"></i></div>
+          <h2>${hl(r.title, terms)}</h2>
+        </div>
+        <div class="meta">${meta}</div>
+        ${snippets}
+        ${r.meetings.map(m => transcriptHtml(m, terms)).join('')}
+        <a class="open" href="/graph?decision=${encodeURIComponent(r.decision_id)}"><i class="ti ti-affiliate" aria-hidden="true"></i> Open in graph view</a>
+        <a class="open" href="/why?decision=${encodeURIComponent(r.decision_id)}"><i class="ti ti-help-circle" aria-hidden="true"></i> Why?</a>
+        <a class="open" href="/timeline?decision=${encodeURIComponent(r.decision_id)}"><i class="ti ti-timeline" aria-hidden="true"></i> Timeline</a>
+      </article>`;
+    }
+
+    function orphanHtml(m, terms) {
+      return `<article class="card">${transcriptHtml(m, terms)}</article>`;
+    }
+
+    function showError(msg) {
+      errEl.textContent = msg;
+      errEl.hidden = false;
+      resultsEl.innerHTML = '';
+      summaryEl.textContent = '';
+    }
+
+    async function runSearch(q) {
+      errEl.hidden = true;
+      const text = q.trim();
+      if (text.length < 2) {
+        showError(text ? 'Search text must be at least 2 characters.' : 'Enter a keyword or phrase to search.');
+        return;
+      }
+      summaryEl.textContent = 'Searching…';
+      try {
+        const res = await fetch('/api/search?q=' + encodeURIComponent(text));
+        if (res.status === 401) { sessionStorage.removeItem('dpa_user'); location.replace('/login'); return; }
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { showError(data.error || 'Search failed.'); return; }
+        const terms = [data.query, ...data.terms];
+        summaryEl.textContent = data.count
+          ? `${data.count} result${data.count === 1 ? '' : 's'} for “${data.query}”`
+          : `No results for “${data.query}”`;
+        if (!data.count) {
+          resultsEl.innerHTML = emptyBox('ti-mood-empty', 'No decisions or transcripts match your search.', 'Try a shorter or different keyword.');
+          return;
+        }
+        resultsEl.innerHTML =
+          data.results.map(r => decisionHtml(r, terms)).join('') +
+          (data.unlinked_meetings.length
+            ? `<div class="section-label">Transcripts not linked to a decision</div>` + data.unlinked_meetings.map(m => orphanHtml(m, terms)).join('')
+            : '');
+      } catch (e) {
+        showError('Could not reach the server. Make sure it is running.');
+      }
+    }
+
+    document.getElementById('search-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const q = qInput.value.trim();
+      history.replaceState(null, '', q ? '/search?q=' + encodeURIComponent(q) : '/search');
+      runSearch(qInput.value);
+    });
+
+    const initial = new URLSearchParams(location.search).get('q');
+    if (initial) { qInput.value = initial; runSearch(initial); }
+  </script>
+</body>
+
+</html>

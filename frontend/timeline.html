@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>Decision history timeline — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <style>
+    :root {
+      --bg: #e4e8ee;
+      --shadow-dark: #c3c9d2;
+      --shadow-light: #ffffff;
+      --text: #2b3546;
+      --muted: #566173;
+      --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+      --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+      --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+      --evidence: #246e42;
+      --warn: #8a5d06;
+      --err: #a62d39;
+      --tab-1: #2f5a99;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    :focus-visible { outline: 2px solid var(--tab-1); outline-offset: 3px; }
+
+    header {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 24px 8px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    header h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; min-width: 200px; }
+
+    .back, .btn {
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 12px;
+      background: var(--bg);
+      box-shadow: var(--raised-sm);
+      color: var(--muted);
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .btn { color: var(--tab-1); font-weight: 600; }
+    .btn:active { box-shadow: var(--inset); }
+    .btn[disabled] { opacity: 0.6; cursor: default; }
+    .btn.ok { color: var(--evidence); }
+
+    .picker { max-width: 1180px; margin: 16px auto 0; padding: 0 24px; }
+
+    .picker-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: 18px;
+      box-shadow: var(--raised);
+    }
+
+    .picker label { font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+    .picker select { flex: 1; min-width: 220px; }
+
+    select, input[type=text], input[type=date], textarea {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      background: var(--bg);
+      box-shadow: var(--inset);
+      color: var(--text);
+      font: inherit;
+    }
+
+    #selected-summary { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
+    #action-error { color: var(--err); font-size: 13px; width: 100%; }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+
+    .card {
+      position: relative;
+      border-radius: 20px;
+      box-shadow: var(--raised);
+      padding: 22px 24px;
+      margin-bottom: 24px;
+      min-width: 0;
+    }
+
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+
+    .card-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--raised-sm);
+      font-size: 22px;
+      flex-shrink: 0;
+      color: var(--c, var(--tab-1));
+    }
+
+    .card h2 { font-size: 17px; font-weight: 600; margin: 0; flex: 1; overflow-wrap: anywhere; }
+    .hint { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c, var(--muted));
+      box-shadow: var(--inset);
+      white-space: nowrap;
+    }
+
+    .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
+    .empty.big { text-align: center; padding: 40px 12px; }
+    .empty.big i { font-size: 44px; color: var(--tab-1); opacity: 0.55; display: block; }
+
+    .spinner {
+      width: 34px; height: 34px; margin: 0 auto 8px;
+      border: 4px solid rgba(47, 90, 153, 0.15);
+      border-top-color: var(--tab-1);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .notice {
+      padding: 10px 14px;
+      border-radius: 14px;
+      box-shadow: var(--inset);
+      color: var(--warn);
+      font-size: 13px;
+      margin: 0 0 14px;
+    }
+
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; }
+    @media (max-width: 650px) { .card { padding: 18px 16px; } main { padding: 16px; } }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .toolbar .count { flex: 1; color: var(--muted); font-size: 14px; }
+    .timeline { position: relative; list-style: none; margin: 0; padding: 0 0 0 28px; }
+    .timeline::before { content: ""; position: absolute; left: 20px; top: 8px; bottom: 8px; width: 4px; border-radius: 2px; box-shadow: var(--inset); }
+    .ev { position: relative; padding: 0 0 20px 40px; }
+    .ev:last-child { padding-bottom: 0; }
+    .ev .dot {
+      position: absolute; left: -22px; top: 0; width: 42px; height: 42px; border-radius: 50%;
+      display: grid; place-items: center; background: var(--bg); box-shadow: var(--raised-sm);
+      color: var(--c, var(--tab-1)); font-size: 21px;
+    }
+    .ev .body { padding: 12px 16px; border-radius: 16px; box-shadow: var(--raised-sm); min-width: 0; }
+    .ev .when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+    .ev .what { font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+    .ev .who { font-size: 13px; color: var(--muted); }
+    .ev .detail { margin-top: 6px; padding: 8px 12px; border-radius: 12px; box-shadow: var(--inset); font-size: 14px; overflow-wrap: anywhere; }
+    .ev .detail b { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 6px; }
+    @media (max-width: 650px) { .timeline { padding-left: 24px; } .ev { padding-left: 34px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Decision history timeline</h1>
+    <a class="back" id="nav-other" href="#"><i class="ti ti-help-circle" aria-hidden="true"></i> Why was it made?</a>
+    <a class="back" id="nav-graph" href="/graph"><i class="ti ti-affiliate" aria-hidden="true"></i> Graph view</a>
+    <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+  </header>
+
+  <section class="picker" aria-label="Choose a decision">
+    <div class="picker-inner">
+      <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+      <select id="decision-select"><option value="">Loading decisions…</option></select>
+      <div id="selected-summary" aria-live="polite"></div>
+      <button class="btn ok" type="button" id="implement-btn" hidden><i class="ti ti-rocket" aria-hidden="true"></i> Mark as implemented</button>
+      <div id="action-error" role="alert" hidden></div>
+    </div>
+  </section>
+
+  <main>
+    <section class="card" id="tl-card">
+      <div class="card-head">
+        <div class="card-icon"><i class="ti ti-timeline" aria-hidden="true"></i></div>
+        <h2>Decision history</h2>
+      </div>
+      <p class="hint">Everything that happened to this decision, in order.</p>
+      <div id="tl-note" class="notice" hidden></div>
+      <div class="toolbar" id="toolbar" hidden>
+        <div class="count" id="count"></div>
+        <button class="btn" type="button" id="sort-btn"><i class="ti ti-arrows-up-down" aria-hidden="true"></i> <span id="sort-label">Oldest first</span></button>
+      </div>
+      <div id="tl-content"><div class="empty big"><i class="ti ti-timeline" aria-hidden="true"></i><p>Select a decision to see its history</p></div></div>
+    </section>
+    <p id="why-link-wrap" hidden><a class="btn" id="why-link" href="/why"><i class="ti ti-help-circle" aria-hidden="true"></i> Why was this decision made?</a></p>
+  </main>
+
+  <script>
+    const API = '/api';
+    const STATUS_COLOR = {
+      approved: '#246e42', implemented: '#246e42', in_progress: '#2f5a99', pending: '#8a5d06',
+      rejected: '#a62d39', changes_requested: '#a62d39', draft: '#566173', active: '#246e42',
+      validated: '#246e42', invalid: '#a62d39', completed: '#246e42'
+    };
+    const me = JSON.parse(sessionStorage.getItem('dpa_user') || '{}');
+    let current = null;       // id of the selected decision
+
+    function esc(text) {
+      const d = document.createElement('div');
+      d.appendChild(document.createTextNode(String(text ?? '')));
+      return d.innerHTML;
+    }
+    function label(s) { return String(s ?? '').replace(/_/g, ' '); }
+    function fmtDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+    function fmtDateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return isNaN(d) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    function badge(text, color) {
+      return `<span class="badge" style="--c:${color || '#566173'}">${esc(label(text))}</span>`;
+    }
+    function statusBadge(s) { return badge(s || 'draft', STATUS_COLOR[s]); }
+
+    // Every call goes through here: a 401 means the login expired.
+    async function api(path, options) {
+      const res = await fetch(API + path, options);
+      if (res.status === 401) { sessionStorage.removeItem('dpa_user'); location.replace('/login'); }
+      const body = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, body };
+    }
+
+    async function loadDecisionList() {
+      const sel = document.getElementById('decision-select');
+      const { ok, body } = await api('/decisions');
+      if (!ok) { sel.innerHTML = '<option value="">Could not load decisions</option>'; return; }
+      const list = (body.decisions || []).filter(d => d.title);
+      sel.innerHTML = '<option value="">Choose a decision…</option>' +
+        list.map(d => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+      const linked = new URLSearchParams(location.search).get('decision');
+      if (linked && list.some(d => d._id === linked)) { sel.value = linked; choose(linked); }
+    }
+
+    function updateNav(id) {
+      document.getElementById('nav-other').href = id ? `/why?decision=${encodeURIComponent(id)}` : '/why';
+      document.getElementById('nav-graph').href = id ? `/graph?decision=${encodeURIComponent(id)}` : '/graph';
+    }
+
+    function showSummary(dec) {
+      const sample = dec.sample ? badge('sample data', '#8a5d06') : '';
+      document.getElementById('selected-summary').innerHTML = `${statusBadge(dec.status)} ${sample}`;
+      document.getElementById('implement-btn').hidden = !dec.can_implement;
+    }
+
+    async function implement() {
+      const errEl = document.getElementById('action-error');
+      errEl.hidden = true;
+      if (!confirm('Mark this decision as implemented? This is recorded permanently in its history.')) return;
+      const btn = document.getElementById('implement-btn');
+      btn.disabled = true;
+      const { ok, body } = await api(`/decisions/${current}/implement`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      btn.disabled = false;
+      if (!ok) { errEl.textContent = body.error || 'Could not mark as implemented'; errEl.hidden = false; return; }
+      choose(current);
+    }
+
+    document.getElementById('decision-select').addEventListener('change', e => choose(e.target.value));
+    document.getElementById('implement-btn').addEventListener('click', implement);
+    updateNav(null);
+    loadDecisionList();
+
+    const TYPES = {
+      decision_created:         ['ti-file-plus', '#2f5a99', 'Created'],
+      decision_updated:         ['ti-edit', '#8a5d06', 'Updated'],
+      approvers_assigned:       ['ti-users', '#566173', 'Approvers assigned'],
+      submitted_for_approval:   ['ti-send', '#2f5a99', 'Submitted'],
+      resubmitted_for_approval: ['ti-refresh', '#8a5d06', 'Resubmitted'],
+      approved:                 ['ti-circle-check', '#246e42', 'Approved'],
+      rejected:                 ['ti-circle-x', '#a62d39', 'Rejected'],
+      changes_requested:        ['ti-arrow-back-up', '#8a5d06', 'Changes requested'],
+      implemented:              ['ti-rocket', '#246e42', 'Implemented'],
+      evidence_uploaded:        ['ti-paperclip', '#246e42', 'Evidence'],
+      evidence_deleted:         ['ti-trash', '#a62d39', 'Evidence removed'],
+      assumption_created:       ['ti-bulb', '#8a5d06', 'Assumption'],
+      assumption_updated:       ['ti-bulb', '#8a5d06', 'Assumption updated'],
+      assumption_deleted:       ['ti-bulb-off', '#a62d39', 'Assumption removed'],
+      task_created:             ['ti-checklist', '#2f5a99', 'Task'],
+      task_status_changed:      ['ti-checklist', '#2f5a99', 'Task update'],
+      risk_assessed:            ['ti-chart-line', '#8a5d06', 'Risk assessment'],
+      transcript_added:         ['ti-microphone-2', '#246e42', 'Transcript']
+    };
+    let events = [], newestFirst = false;   // oldest first by default (chronological)
+
+    function details(e) {
+      const m = e.metadata || {};
+      const rows = [];
+      if (m.comment) rows.push(['Comment', `“${m.comment}”`]);
+      if (m.round && /approval|approved|rejected|changes/.test(e.type)) rows.push(['Round', m.round]);
+      if (m.changes) Object.entries(m.changes).forEach(([k, v]) => rows.push([label(k), `${v.from || '—'}  →  ${v.to || '—'}`]));
+      if (m.note) rows.push(['Note', m.note]);
+      if (m.approvers && m.approvers.length && /approval|approvers_assigned/.test(e.type)) rows.push(['Approvers', m.approvers.join(' → ')]);
+      return rows.map(([k, v]) => `<div class="detail"><b>${esc(k)}</b>${esc(v)}</div>`).join('');
+    }
+
+    function renderEvents() {
+      const list = newestFirst ? [...events].reverse() : events;
+      document.getElementById('sort-label').textContent = newestFirst ? 'Oldest first' : 'Newest first';
+      document.getElementById('tl-content').innerHTML = '<ol class="timeline">' + list.map(e => {
+        const [icon, color, name] = TYPES[e.type] || ['ti-point', '#566173', label(e.type)];
+        const many = events.length > 1;
+        const tags = [many && e.id === events[events.length - 1].id ? badge('Latest', '#2f5a99') : '',
+                      many && e.id === events[0].id ? badge('Oldest', '#566173') : '',
+                      e.source === 'record' ? badge('from existing record', '#8a5d06') : '',
+                      e.metadata && e.metadata.sample ? badge('sample data', '#8a5d06') : ''].join(' ');
+        return `<li class="ev"><div class="dot" style="--c:${color}" title="${esc(name)}"><i class="ti ${icon}" aria-hidden="true"></i></div>
+          <div class="body"><div class="when"><span>${esc(fmtDateTime(e.at))}</span>${tags}</div>
+          <div class="what">${esc(e.description)}</div>
+          <div class="who">${e.actor ? 'By ' + esc(e.actor) : 'Person not recorded'}</div>${details(e)}</div></li>`;
+      }).join('') + '</ol>';
+    }
+
+    async function choose(id) {
+      current = id || null;
+      updateNav(current);
+      history.replaceState(null, '', current ? `/timeline?decision=${encodeURIComponent(current)}` : '/timeline');
+      document.getElementById('action-error').hidden = true;
+      document.getElementById('implement-btn').hidden = true;
+      const content = document.getElementById('tl-content'), note = document.getElementById('tl-note');
+      const toolbar = document.getElementById('toolbar'), whyWrap = document.getElementById('why-link-wrap');
+      note.hidden = true; toolbar.hidden = true; whyWrap.hidden = !current;
+      document.getElementById('why-link').href = current ? `/why?decision=${encodeURIComponent(current)}` : '/why';
+      if (!current) {
+        document.getElementById('selected-summary').innerHTML = '';
+        content.innerHTML = '<div class="empty big"><i class="ti ti-timeline" aria-hidden="true"></i><p>Select a decision to see its history</p></div>';
+        return;
+      }
+      content.innerHTML = '<div class="empty big"><div class="spinner" aria-label="Loading"></div><p>Loading…</p></div>';
+      const { ok, body } = await api(`/decisions/${current}/timeline`);
+      if (current !== id) return;
+      if (!ok) {
+        content.innerHTML = `<div class="empty big"><i class="ti ti-alert-circle" aria-hidden="true"></i><p>${esc(body.error || 'Could not load the timeline')}</p></div>`;
+        return;
+      }
+      showSummary(body.decision);
+      events = body.events;
+      if (body.history_note) { note.textContent = body.history_note; note.hidden = false; }
+      if (!events.length) {
+        content.innerHTML = '<div class="empty big"><i class="ti ti-mood-empty" aria-hidden="true"></i><p>No activity has been recorded for this decision yet.</p></div>';
+        return;
+      }
+      document.getElementById('count').textContent = `${events.length} event${events.length === 1 ? '' : 's'}`;
+      toolbar.hidden = false;
+      renderEvents();
+    }
+
+    document.getElementById('sort-btn').addEventListener('click', () => { newestFirst = !newestFirst; renderEvents(); });
+  </script>
+</body>
+
+</html>

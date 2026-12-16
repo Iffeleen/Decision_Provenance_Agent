@@ -391,6 +391,8 @@
 <body>
   <header>
     <h1>Decision graph view</h1>
+    <a class="back" id="why-link" href="/why"><i class="ti ti-help-circle" aria-hidden="true"></i> Why?</a>
+    <a class="back" id="timeline-link" href="/timeline"><i class="ti ti-timeline" aria-hidden="true"></i> Timeline</a>
     <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
   </header>
 
@@ -469,6 +471,7 @@
     const API = '/api';
     const STATUS_COLOR = {
       approved: '246e42',
+      implemented: '246e42',
       in_progress: '2f5a99',
       pending: '8a5d06',
       rejected: 'a62d39',
@@ -547,6 +550,9 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         renderDecisions(data.decisions || []);
+        // Deep link from Full Text Search: /graph?decision=<id>
+        const linked = new URLSearchParams(location.search).get('decision');
+        if (linked) selectDecision(linked);
       } catch (err) {
         document.getElementById('decisions-list').innerHTML =
           `<div class="empty">Could not load decisions. Make sure the server is running.</div>`;
@@ -596,6 +602,8 @@
         x.classList.toggle('active', x.dataset.id === id);
       });
       document.getElementById('decision-select').value = id;
+      document.getElementById('why-link').href = `/why?decision=${encodeURIComponent(id)}`;
+      document.getElementById('timeline-link').href = `/timeline?decision=${encodeURIComponent(id)}`;
       showOverlay('overlay-loading');
       hideDetails();
       document.getElementById('graph-stats').innerHTML = '';

@@ -15,6 +15,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from flask import Blueprint, g, jsonify, request
 
+from .. import activity
 from ..auth import login_required, roles_required
 from ..db import get_db
 from .decision_routes import TEXT_FIELDS, clean_text
@@ -127,6 +128,12 @@ def edit_decision(decision_id):
     changes['updated_at'] = datetime.now(timezone.utc)
     db = get_db()
     db.decisions.update_one({'_id': decision['_id']}, {'$set': changes})
+    # Pritam (Module 3): record what changed (old and new value) so the earlier text is not lost.
+    changed = {f: {'from': decision.get(f, ''), 'to': v} for f, v in changes.items()
+               if f != 'updated_at' and decision.get(f) != v}
+    if changed:
+        activity.log_activity(db, decision['_id'], activity.DECISION_UPDATED,
+                              'Decision edited: ' + ', '.join(changed), {'changes': changed})
     return jsonify(chain_json(db.decisions.find_one({'_id': decision['_id']}))), 200
 
 
@@ -162,6 +169,9 @@ def assign_approvers(decision_id):
 
     db.decisions.update_one({'_id': decision['_id']},
                             {'$set': {'approval_steps': steps, 'updated_at': datetime.now(timezone.utc)}})
+    activity.log_activity(db, decision['_id'], activity.APPROVERS_ASSIGNED,
+                          'Approvers assigned: ' + ', '.join(s['approver_name'] for s in steps),
+                          {'approvers': [s['approver_name'] for s in steps]})
     return jsonify(chain_json(db.decisions.find_one({'_id': decision['_id']}))), 200
 
 
@@ -181,8 +191,16 @@ def submit_decision(decision_id):
     for step in steps:  # a resubmitted decision goes through the whole chain again
         step.update({'status': 'pending', 'comment': None, 'acted_at': None})
     db = get_db()
+    previous_status = decision.get('status')
     db.decisions.update_one({'_id': decision['_id']}, {'$set': {
         'status': 'pending', 'approval_steps': steps, 'updated_at': datetime.now(timezone.utc)}})
+    # Pritam (Module 3): the line above wipes the old comments, so each round is kept in the activity log.
+    round_no = activity.approval_round(db, decision['_id']) + 1
+    resubmitted = previous_status == 'changes_requested' or round_no > 1
+    activity.log_activity(
+        db, decision['_id'], activity.RESUBMITTED if resubmitted else activity.SUBMITTED,
+        f"Decision {'resubmitted' if resubmitted else 'submitted'} for approval (round {round_no})",
+        {'round': round_no, 'approvers': [s['approver_name'] for s in steps]})
     return jsonify(chain_json(db.decisions.find_one({'_id': decision['_id']}))), 200
 
 
@@ -225,4 +243,13 @@ def review_decision(decision_id):
         {'$set': {'status': new_status, f'approval_steps.{index}': step, 'updated_at': now}})
     if result.matched_count == 0:
         return jsonify({'error': 'Someone already acted on this step. Reload and try again.'}), 409
+    # Pritam (Module 3): permanent copy of this review (the step above is reset on resubmission).
+    db = get_db()
+    log_type = {'approve': activity.APPROVED, 'reject': activity.REJECTED,
+                'request_changes': activity.CHANGES_REQUESTED}[action]
+    verb = {'approve': 'approved', 'reject': 'rejected', 'request_changes': 'requested changes to'}[action]
+    activity.log_activity(
+        db, decision['_id'], log_type, f"{g.user['name']} {verb} the decision",
+        {'round': max(activity.approval_round(db, decision['_id']), 1), 'step': step['order'],
+         'approver': g.user['name'], 'comment': comment or None, 'decision_status': new_status})
     return jsonify(chain_json(get_db().decisions.find_one({'_id': decision['_id']}))), 200

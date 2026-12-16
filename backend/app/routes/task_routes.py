@@ -8,6 +8,7 @@ from datetime import date, datetime, timezone
 
 from flask import Blueprint, jsonify, request
 
+from .. import activity
 from ..db import get_db
 from .graph_routes import parse_object_id, serialize_doc
 
@@ -77,6 +78,9 @@ def create_task():
         'updated_at': now,
     }
     db.tasks.insert_one(task)
+    activity.log_activity(db, decision_id, activity.TASK_CREATED,
+                          f"Task created: {title} (assigned to {assigned_to}, due {deadline.date().isoformat()})",
+                          {'ref_id': str(task['_id']), 'title': title, 'assigned_to': assigned_to})
     return jsonify(task_to_json(task)), 201
 
 
@@ -124,6 +128,10 @@ def update_status(task_id):
         '$set': {'status': new_status, 'updated_at': now},
         '$push': {'status_history': {'from': task['status'], 'to': new_status, 'changed_at': now}},
     })
+    if task.get('decision_id'):
+        activity.log_activity(db, task['decision_id'], activity.TASK_STATUS_CHANGED,
+                              f"Task \"{task.get('title', '')}\" moved from {task['status']} to {new_status}",
+                              {'ref_id': task_id, 'title': task.get('title'), 'from': task['status'], 'to': new_status})
     return jsonify(task_to_json(db.tasks.find_one({'_id': oid}))), 200
 
 

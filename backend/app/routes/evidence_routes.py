@@ -16,6 +16,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from werkzeug.utils import secure_filename
 
+from .. import activity
 from ..db import get_db
 from .graph_routes import parse_object_id, serialize_doc
 
@@ -112,6 +113,9 @@ def upload_evidence(decision_id):
         'created_at': datetime.now(timezone.utc),
     }
     db.evidence.insert_one(evidence)
+    activity.log_activity(db, oid, activity.EVIDENCE_UPLOADED, f"Evidence uploaded: {evidence['title']}",
+                          {'ref_id': str(evidence['_id']), 'title': evidence['title'], 'filename': original_name,
+                           'type': extension})
     return jsonify(serialize_doc(evidence)), 201
 
 
@@ -158,6 +162,10 @@ def delete_evidence(evidence_id):
         if os.path.exists(path):
             os.remove(path)
     db.evidence.delete_one({'_id': oid})
+    if evidence.get('decision_id'):
+        activity.log_activity(db, evidence['decision_id'], activity.EVIDENCE_DELETED,
+                              f"Evidence deleted: {evidence.get('title', '')}",
+                              {'ref_id': evidence_id, 'title': evidence.get('title')})
     return jsonify({'message': 'Evidence deleted', 'id': evidence_id}), 200
 
 
