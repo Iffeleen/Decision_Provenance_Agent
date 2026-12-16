@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Not logged in? Go to the login page first.
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>Meeting transcripts — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <style>
+    /* Same design tokens and components as intake.html */
+    :root {
+      --bg: #e4e8ee;
+      --shadow-dark: #c3c9d2;
+      --shadow-light: #ffffff;
+      --text: #2b3546;
+      --muted: #566173;
+      --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+      --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+      --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+      --low: #246e42;  --medium: #8a5d06;  --high: #a94a18;  --critical: #a62d39;
+      --tab-1: #a65810; --tab-2: #1c7067; --tab-3: #2f5a99; --tab-4: #5b3f9e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.5; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--tab-3); outline-offset: 3px; }
+    [hidden] { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    header { max-width: 1180px; margin: 0 auto; padding: 28px 24px 8px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    header h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; }
+    .back { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 12px; box-shadow: var(--raised-sm); color: var(--muted); }
+
+    .picker { max-width: 1180px; margin: 16px auto 0; padding: 0 24px; }
+    .picker-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 18px; box-shadow: var(--raised); }
+    .picker label { font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+    .picker select { flex: 1; min-width: 220px; }
+
+    main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+    .column { display: grid; gap: 28px; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+    .card { position: relative; border-radius: 20px; box-shadow: var(--raised); padding: 24px 76px 24px 24px; min-width: 0; }
+    .tab { position: absolute; top: 0; right: 0; bottom: 0; width: 52px; border-radius: 0 20px 20px 0; display: flex; justify-content: center; padding-top: 16px; color: #fff; font-size: 18px; font-weight: 600; }
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+    .card-icon { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--raised-sm); font-size: 22px; }
+    .card h2 { font-size: 17px; font-weight: 600; margin: 0; }
+    .card h3 { font-size: 14px; font-weight: 600; margin: 18px 0 6px; }
+    .card .hint { color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+
+    .field { margin-bottom: 14px; }
+    .field > label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    input[type=text], input[type=date], textarea, select { width: 100%; border: none; border-radius: 12px; padding: 11px 14px; background: var(--bg); box-shadow: var(--inset); color: var(--text); font: inherit; }
+    textarea { resize: vertical; min-height: 76px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+
+    .btn { border: none; border-radius: 14px; padding: 11px 20px; background: var(--bg); box-shadow: var(--raised-sm); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+    .btn:active, .btn[aria-pressed=true] { box-shadow: var(--inset); }
+    .btn[aria-pressed=true] { color: var(--tab-4); }
+    .btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: var(--raised-sm); }
+    .btn.primary { color: var(--tab-4); }
+    .btn.small { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
+    .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 4px 0 16px; }
+    .choice .btn { justify-content: center; }
+    @media (max-width: 520px) { .choice { grid-template-columns: 1fr; } }
+
+    .msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
+    .msg.ok { color: var(--low); }
+    .msg.err { color: var(--critical); }
+    .notice { font-size: 13px; color: var(--muted); padding: 10px 12px; border-radius: 12px; box-shadow: var(--inset); margin-bottom: 12px; }
+    .notice.warn { color: var(--medium); }
+    .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; margin-bottom: 14px; }
+    .check input { margin-top: 4px; }
+
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--c); box-shadow: var(--inset); }
+
+    .dropzone { display: flex; align-items: center; gap: 12px; padding: 16px; border-radius: 14px; box-shadow: var(--inset); cursor: pointer; color: var(--muted); margin-bottom: 12px; }
+    .dropzone i { font-size: 26px; color: var(--tab-4); }
+    .dropzone.over { outline: 2px dashed var(--tab-4); outline-offset: 3px; }
+    .dropzone:focus-within { outline: 2px solid var(--tab-3); outline-offset: 3px; }
+    .dropzone input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .file-info { font-size: 13px; color: var(--muted); margin: -4px 0 12px; overflow-wrap: anywhere; }
+    progress { width: 100%; height: 10px; accent-color: var(--tab-4); margin-top: 10px; }
+
+    .list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+    .item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; box-shadow: var(--raised-sm); }
+    .item[aria-current=true] { box-shadow: var(--inset); }
+    .item .file-icon { font-size: 26px; color: var(--tab-4); }
+    .item .body { flex: 1; min-width: 0; }
+    .item .title { font-weight: 600; overflow-wrap: anywhere; }
+    .meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 2px; overflow-wrap: anywhere; }
+    .empty { color: var(--muted); font-size: 14px; margin-top: 14px; }
+
+    .text-box { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 14px; border-radius: 12px; box-shadow: var(--inset); max-height: 320px; overflow: auto; font-size: 14px; }
+    .segments { list-style: none; margin: 0; padding: 0; }
+    .segments li { display: grid; grid-template-columns: 74px 1fr; gap: 8px; padding: 2px 0; }
+    .segments .time { color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding-top: 2px; }
+    .segments .unsure { color: var(--medium); }
+    #review-text { min-height: 260px; font-size: 14px; }
+    audio { width: 100%; margin-top: 12px; }
+    details summary { cursor: pointer; font-weight: 600; color: var(--tab-4); }
+    .revisions { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; font-size: 13px; }
+    .revisions li { padding: 8px 12px; border-radius: 12px; box-shadow: var(--raised-sm); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Meeting transcripts</h1>
+  <a class="back" id="intake-link" href="/intake"><i class="ti ti-arrow-left" aria-hidden="true"></i> Decision intake</a>
+  <a class="back" href="/"><i class="ti ti-home" aria-hidden="true"></i> Home</a>
+</header>
+
+<section class="picker" aria-label="Choose a decision">
+  <div class="picker-inner">
+    <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+    <select id="decision-select"><option value="">Choose a decision…</option></select>
+  </div>
+</section>
+
+<main>
+  <div class="column">
+    <!-- 1. Add a meeting -->
+    <section class="card" aria-labelledby="add-title">
+      <div class="tab" style="background: var(--tab-4)" aria-hidden="true">1</div>
+      <div class="card-head">
+        <div class="card-icon" style="color: var(--tab-4)"><i class="ti ti-microphone-2" aria-hidden="true"></i></div>
+        <h2 id="add-title">Add a meeting</h2>
+      </div>
+      <p class="hint">Upload a recording to be transcribed, or a transcript you already have. It is saved as supporting evidence for the chosen decision.</p>
+
+      <div class="field">
+        <label for="m-title">Meeting title</label>
+        <input type="text" id="m-title" maxlength="200" placeholder="For example: UI review with design team">
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="m-date">Meeting date</label>
+          <input type="date" id="m-date">
+        </div>
+        <div class="field">
+          <label for="m-language">Spoken language (leave on detect for mixed meetings)</label>
+          <select id="m-language">
+            <option value="">Detect automatically</option>
+            <option value="en">English</option>
+            <option value="bn">Bengali</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="choice" role="group" aria-label="What are you uploading?">
+        <button class="btn" type="button" id="choose-audio" aria-pressed="true"><i class="ti ti-microphone" aria-hidden="true"></i> Upload meeting audio</button>
+        <button class="btn" type="button" id="choose-written" aria-pressed="false"><i class="ti ti-file-text" aria-hidden="true"></i> Upload written transcript</button>
+      </div>
+
+      <!-- audio -->
+      <div id="audio-panel">
+        <div class="notice warn" id="audio-config" hidden></div>
+        <label class="dropzone" id="audio-drop">
+          <i class="ti ti-music" aria-hidden="true"></i>
+          <span>Drop a recording here or <strong>choose a file</strong><br><small id="audio-types">MP3, WAV, M4A, WEBM or MP4</small></span>
+          <input type="file" id="audio-file" accept=".mp3,.wav,.m4a,.webm,.mp4">
+        </label>
+        <div class="file-info" id="audio-info" aria-live="polite"></div>
+        <div class="notice">The recording is sent to <strong>OpenAI</strong> (Whisper) to be turned into text. It is kept here unchanged, and the text is marked as AI-generated until someone reviews it.</div>
+        <label class="check"><input type="checkbox" id="audio-consent"> <span>I understand this recording will be sent to OpenAI for transcription.</span></label>
+        <button class="btn primary" type="button" id="audio-upload" disabled><i class="ti ti-upload" aria-hidden="true"></i> Upload and transcribe</button>
+        <progress id="audio-progress" max="100" value="0" hidden></progress>
+        <div class="msg" id="audio-msg" role="status"></div>
+      </div>
+
+      <!-- written -->
+      <div id="written-panel" hidden>
+        <label class="dropzone" id="written-drop">
+          <i class="ti ti-file-text" aria-hidden="true"></i>
+          <span>Drop a transcript here or <strong>choose a file</strong><br><small>TXT, PDF, DOCX, SRT or VTT · max 10 MB</small></span>
+          <input type="file" id="written-file" accept=".txt,.pdf,.docx,.srt,.vtt">
+        </label>
+        <div class="file-info" id="written-info" aria-live="polite"></div>
+        <div class="field">
+          <label for="written-text">Or paste the transcript</label>
+          <textarea id="written-text" maxlength="200000" placeholder="Paste meeting notes or a transcript here"></textarea>
+        </div>
+        <button class="btn" type="button" id="written-preview" disabled><i class="ti ti-eye" aria-hidden="true"></i> Preview</button>
+        <div id="preview-box" hidden>
+          <h3>Preview (not saved yet)</h3>
+          <div class="text-box" id="preview-text"></div>
+          <button class="btn primary" type="button" id="written-save" style="margin-top: 12px"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save transcript</button>
+        </div>
+        <div class="msg" id="written-msg" role="status"></div>
+      </div>
+    </section>
+
+    <!-- 2. Transcripts of this decision -->
+    <section class="card" aria-labelledby="list-title">
+      <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
+      <div class="card-head">
+        <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-list-details" aria-hidden="true"></i></div>
+        <h2 id="list-title">Transcripts for this decision</h2>
+        <span class="badge" style="--c: var(--tab-2)" id="list-count"></span>
+      </div>
+      <ul class="list" id="transcript-list" aria-live="polite"></ul>
+      <p class="empty" id="list-empty">Choose a decision to see its meeting transcripts.</p>
+    </section>
+  </div>
+
+  <!-- 3. Review -->
+  <div class="column">
+    <section class="card" aria-labelledby="review-title">
+      <div class="tab" style="background: var(--tab-3)" aria-hidden="true">3</div>
+      <div class="card-head">
+        <div class="card-icon" style="color: var(--tab-3)"><i class="ti ti-file-check" aria-hidden="true"></i></div>
+        <h2 id="review-title">Review transcript</h2>
+      </div>
+      <p class="empty" id="review-empty">Open a transcript to review it.</p>
+
+      <div id="review" hidden>
+        <div class="title" id="r-title" style="font-weight: 600; font-size: 16px"></div>
+        <div class="meta" id="r-meta"></div>
+        <div class="meta" id="r-source"></div>
+        <div class="meta" id="r-status" aria-live="polite"></div>
+        <div id="r-failed" hidden>
+          <div class="msg err" id="r-error"></div>
+          <button class="btn small" type="button" id="r-retry"><i class="ti ti-refresh" aria-hidden="true"></i> Retry transcription</button>
+        </div>
+        <audio id="r-audio" controls preload="metadata" hidden></audio>
+
+        <h3 id="r-original-label">Original transcript</h3>
+        <div class="text-box" id="r-original"></div>
+
+        <h3>Reviewed transcript</h3>
+        <p class="meta" id="r-review-state"></p>
+        <label for="review-text" class="sr-only">Reviewed transcript</label>
+        <textarea id="review-text" maxlength="200000"></textarea>
+        <button class="btn primary" type="button" id="r-save" style="margin-top: 12px"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save reviewed version</button>
+        <div class="msg" id="r-msg" role="status"></div>
+
+        <details id="r-history" style="margin-top: 14px">
+          <summary>Revision history</summary>
+          <ul class="revisions" id="r-revisions"></ul>
+          <div class="text-box" id="r-revision-text" hidden style="margin-top: 10px"></div>
+        </details>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const API = '/api';
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let decisionId = params.get('decision') || '';
+let meetingId = params.get('meeting') || '';
+let config = null;
+let current = null;       // meeting shown in the review card
+let pollTimer = null;
+let audioFile = null;
+let writtenFile = null;
+let previewReady = false;
+
+const STATUS = {
+  uploaded: { label: 'Uploaded', color: 'var(--muted)', icon: 'ti-upload' },
+  pending: { label: 'Waiting to start', color: 'var(--medium)', icon: 'ti-clock' },
+  processing: { label: 'Transcribing…', color: 'var(--tab-3)', icon: 'ti-loader' },
+  completed: { label: 'Completed', color: 'var(--low)', icon: 'ti-circle-check' },
+  failed: { label: 'Failed', color: 'var(--critical)', icon: 'ti-alert-triangle' },
+};
+const SOURCE = {
+  audio: { label: 'Audio recording', icon: 'ti-microphone' },
+  written: { label: 'Written transcript', icon: 'ti-file-text' },
+  pasted: { label: 'Pasted text', icon: 'ti-clipboard-text' },
+  legacy: { label: 'Added on the Why page', icon: 'ti-notes' },
+};
+const EXTRACTION = {
+  pdf_text: 'Text read from the PDF', docx_text: 'Text read from the DOCX file', txt_text: 'Text file as uploaded',
+  srt_text: 'Subtitle file as uploaded (timestamps kept)', vtt_text: 'Subtitle file as uploaded (timestamps kept)',
+  ai_reading: 'Read by AI from a scanned PDF (check it against the file)', pasted: 'Pasted by hand',
+};
+const LANG = { en: 'English', english: 'English', bn: 'Bengali', bengali: 'Bengali' };
+
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+async function api(path, options) {
+  try {
+    const res = await fetch(API + path, options);
+    const body = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, body };
+  } catch {
+    return { ok: false, status: 0, body: { error: 'Network problem: cannot reach the server. Check your connection.' } };
+  }
+}
+function badge(info, extra = '') {
+  return `<span class="badge" style="--c:${info.color || 'var(--muted)'}"><i class="ti ${info.icon || 'ti-point'}" aria-hidden="true"></i>${esc(info.label)}${extra}</span>`;
+}
+function formatSize(bytes) {
+  return bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(0)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+}
+function formatDuration(seconds) {
+  const s = Math.round(seconds);
+  return s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min ${s % 60} s`;
+}
+function formatDate(iso, withTime = true) {
+  if (!iso) return 'no date';
+  return new Date(iso).toLocaleString([], withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' });
+}
+function stamp(seconds) {
+  const s = Math.floor(seconds);
+  return [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+}
+function setMsg(el, text, ok) {
+  el.textContent = text;
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+function updateUrl() {
+  const q = new URLSearchParams();
+  if (decisionId) q.set('decision', decisionId);
+  if (meetingId) q.set('meeting', meetingId);
+  history.replaceState(null, '', q.toString() ? `?${q}` : location.pathname);
+  $('intake-link').href = decisionId ? `/intake?decision=${encodeURIComponent(decisionId)}` : '/intake';
+}
+function meetingForm() {
+  const fd = new FormData();
+  fd.append('title', $('m-title').value.trim());
+  fd.append('meeting_date', $('m-date').value);
+  fd.append('language', $('m-language').value);
+  return fd;
+}
+function formProblem() {
+  if (!decisionId) return 'Choose a decision first.';
+  const title = $('m-title').value.trim();
+  if (title.length < 3) return 'Give the meeting a title (at least 3 characters).';
+  return '';
+}
+function uploadError(status, body) {
+  if (status === 413) return body.error || 'This file is too large.';
+  if (status === 429) return body.error || 'Too many uploads. Try again later.';
+  if (status === 0) return 'Network problem: the upload did not reach the server. Check your connection.';
+  return body.error || 'Upload failed.';
+}
+
+/* ---------- decisions ---------- */
+
+async function loadDecisions() {
+  const { ok, body } = await api('/decisions');
+  if (!ok) { $('list-empty').textContent = body.error || 'Could not load decisions'; return; }
+  $('decision-select').innerHTML = '<option value="">Choose a decision…</option>' +
+    body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title || 'Untitled decision')}</option>`).join('');
+  $('decision-select').value = decisionId;
+}
+
+$('decision-select').addEventListener('change', (e) => {
+  decisionId = e.target.value;
+  updateUrl();
+  refreshButtons();
+  loadTranscripts();
+});
+
+/* ---------- choosing audio or written ---------- */
+
+function choose(kind) {
+  $('choose-audio').setAttribute('aria-pressed', String(kind === 'audio'));
+  $('choose-written').setAttribute('aria-pressed', String(kind === 'written'));
+  $('audio-panel').hidden = kind !== 'audio';
+  $('written-panel').hidden = kind !== 'written';
+}
+$('choose-audio').addEventListener('click', () => choose('audio'));
+$('choose-written').addEventListener('click', () => choose('written'));
+
+function refreshButtons() {
+  const tooBig = audioFile && config && audioFile.size > config.max_audio_mb * 1048576;
+  $('audio-upload').disabled = !audioFile || !$('audio-consent').checked || !config?.whisper_configured || tooBig;
+  $('written-preview').disabled = !writtenFile && !$('written-text').value.trim();
+}
+
+function dropzone(zoneId, inputId, onFile) {
+  const zone = $(zoneId);
+  zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    zone.classList.remove('over');
+    if (e.dataTransfer.files.length) onFile(e.dataTransfer.files[0]);
+  });
+  $(inputId).addEventListener('change', (e) => onFile(e.target.files[0] || null));
+}
+
+function extOf(name) {
+  return (name.split('.').pop() || '').toLowerCase();
+}
+
+/* ---------- audio ---------- */
+
+dropzone('audio-drop', 'audio-file', (file) => {
+  audioFile = file;
+  $('audio-msg').textContent = '';
+  if (!file) { $('audio-info').textContent = ''; refreshButtons(); return; }
+  if (!config.audio_types.includes(extOf(file.name))) {
+    audioFile = null;
+    $('audio-info').textContent = '';
+    setMsg($('audio-msg'), 'Unsupported file. Use MP3, WAV, M4A, WEBM or MP4.', false);
+    refreshButtons();
+    return;
+  }
+  const info = `${file.name} · ${formatSize(file.size)}`;
+  $('audio-info').textContent = info;
+  if (file.size > config.max_audio_mb * 1048576) {
+    setMsg($('audio-msg'), `File too large: recordings can be up to ${config.max_audio_mb} MB.`, false);
+  } else if (file.size > 24 * 1048576 && !config.ffmpeg_available) {
+    setMsg($('audio-msg'), 'This recording is over 24 MB. The server needs ffmpeg to split it, so transcription will fail until ffmpeg is installed.', false);
+  }
+  // Read the duration in the browser; nothing is uploaded yet.
+  const probe = new Audio();
+  probe.preload = 'metadata';
+  probe.onloadedmetadata = () => {
+    if (Number.isFinite(probe.duration)) $('audio-info').textContent = `${info} · ${formatDuration(probe.duration)}`;
+    URL.revokeObjectURL(probe.src);
+  };
+  probe.src = URL.createObjectURL(file);
+  refreshButtons();
+});
+$('audio-consent').addEventListener('change', refreshButtons);
+
+function uploadWithProgress(path, formData, progressEl) {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', API + path);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) progressEl.value = Math.round((e.loaded / e.total) * 100); };
+    xhr.onload = () => {
+      let body = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      resolve({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, body });
+    };
+    xhr.onerror = () => resolve({ ok: false, status: 0, body: {} });
+    xhr.send(formData);
+  });
+}
+
+$('audio-upload').addEventListener('click', async () => {
+  const problem = formProblem();
+  if (problem) { setMsg($('audio-msg'), problem, false); return; }
+  const fd = meetingForm();
+  fd.append('consent', 'yes');
+  fd.append('file', audioFile);
+  $('audio-upload').disabled = true;
+  $('audio-progress').hidden = false;
+  $('audio-progress').value = 0;
+  setMsg($('audio-msg'), 'Uploading…', true);
+  const { ok, status, body } = await uploadWithProgress(`/decisions/${decisionId}/meetings/audio`, fd, $('audio-progress'));
+  $('audio-progress').hidden = true;
+  refreshButtons();
+  if (!ok) { setMsg($('audio-msg'), uploadError(status, body), false); return; }
+  setMsg($('audio-msg'), 'Uploaded. Transcription has started; you can follow it in the review card.', true);
+  $('audio-file').value = '';
+  audioFile = null;
+  $('audio-info').textContent = '';
+  refreshButtons();
+  await loadTranscripts();
+  openMeeting(body._id);
+});
+
+/* ---------- written ---------- */
+
+dropzone('written-drop', 'written-file', (file) => {
+  writtenFile = file;
+  previewReady = false;
+  $('preview-box').hidden = true;
+  $('written-msg').textContent = '';
+  if (file && !config.written_types.includes(extOf(file.name))) {
+    writtenFile = null;
+    setMsg($('written-msg'), 'Unsupported file. Use TXT, PDF, DOCX, SRT or VTT.', false);
+  } else if (file && file.size > config.max_written_mb * 1048576) {
+    writtenFile = null;
+    setMsg($('written-msg'), `File too large: written transcripts can be up to ${config.max_written_mb} MB.`, false);
+  }
+  $('written-info').textContent = writtenFile ? `${writtenFile.name} · ${formatSize(writtenFile.size)} (the pasted text box is ignored)` : '';
+  refreshButtons();
+});
+$('written-text').addEventListener('input', () => { previewReady = false; $('preview-box').hidden = true; refreshButtons(); });
+
+function writtenForm() {
+  const fd = meetingForm();
+  if (writtenFile) fd.append('file', writtenFile);
+  else fd.append('text', $('written-text').value);
+  return fd;
+}
+
+$('written-preview').addEventListener('click', async () => {
+  $('written-preview').disabled = true;
+  setMsg($('written-msg'), 'Reading the transcript…', true);
+  const { ok, status, body } = await api('/meetings/preview', { method: 'POST', body: writtenForm() });
+  refreshButtons();
+  if (!ok) { setMsg($('written-msg'), uploadError(status, body), false); return; }
+  $('preview-text').textContent = body.text;  // plain text only
+  $('preview-box').hidden = false;
+  previewReady = true;
+  setMsg($('written-msg'), (EXTRACTION[body.extraction] || '') + (body.truncated ? ' · Only the first 200,000 characters will be kept.' : ''), true);
+});
+
+$('written-save').addEventListener('click', async () => {
+  const problem = formProblem();
+  if (problem) { setMsg($('written-msg'), problem, false); return; }
+  if (!previewReady) return;
+  $('written-save').disabled = true;
+  setMsg($('written-msg'), 'Saving…', true);
+  const { ok, status, body } = await api(`/decisions/${decisionId}/meetings/written`, { method: 'POST', body: writtenForm() });
+  $('written-save').disabled = false;
+  if (!ok) { setMsg($('written-msg'), uploadError(status, body), false); return; }
+  setMsg($('written-msg'), 'Transcript saved as supporting evidence.', true);
+  $('written-file').value = '';
+  $('written-text').value = '';
+  writtenFile = null;
+  previewReady = false;
+  $('preview-box').hidden = true;
+  $('written-info').textContent = '';
+  refreshButtons();
+  await loadTranscripts();
+  openMeeting(body._id);
+});
+
+/* ---------- list ---------- */
+
+async function loadTranscripts() {
+  const list = $('transcript-list');
+  if (!decisionId) {
+    list.innerHTML = '';
+    $('list-count').textContent = '';
+    $('list-empty').textContent = 'Choose a decision to see its meeting transcripts.';
+    $('list-empty').hidden = false;
+    return;
+  }
+  $('list-empty').hidden = false;
+  $('list-empty').textContent = 'Loading…';
+  const { ok, body } = await api(`/decisions/${decisionId}/transcripts`);
+  if (!ok) { list.innerHTML = ''; $('list-empty').textContent = body.error || 'Could not load transcripts'; return; }
+  $('list-count').textContent = `${body.count}`;
+  $('list-empty').hidden = body.count > 0;
+  $('list-empty').textContent = 'No meeting transcripts for this decision yet.';
+  list.innerHTML = body.transcripts.map((t) => {
+    const source = SOURCE[t.source_type] || SOURCE.legacy;
+    const status = STATUS[t.transcription_status] || STATUS.completed;
+    const reviewed = t.review_status === 'reviewed'
+      ? badge({ label: 'Human-reviewed', color: 'var(--low)', icon: 'ti-user-check' }) : '';
+    return `<li class="item" aria-current="${t._id === meetingId}">
+      <i class="ti ${source.icon} file-icon" aria-hidden="true"></i>
+      <div class="body">
+        <div class="title">${esc(t.title)}</div>
+        <div class="meta"><span>${esc(source.label)} · ${esc(formatDate(t.meeting_date, false))}</span>${badge(status)}${reviewed}</div>
+      </div>
+      <button class="btn small" type="button" data-open="${esc(t._id)}">Open</button>
+    </li>`;
+  }).join('');
+}
+
+$('transcript-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-open]');
+  if (btn) openMeeting(btn.dataset.open);
+});
+
+/* ---------- review ---------- */
+
+async function openMeeting(id) {
+  meetingId = id;
+  updateUrl();
+  document.querySelectorAll('#transcript-list .item').forEach((li) =>
+    li.setAttribute('aria-current', String(li.querySelector('[data-open]')?.dataset.open === id)));
+  await showMeeting(true);
+}
+
+async function showMeeting(fillEditor) {
+  clearTimeout(pollTimer);
+  const { ok, body } = await api(`/meetings/${meetingId}`);
+  if (!ok) {
+    $('review').hidden = true;
+    $('review-empty').hidden = false;
+    $('review-empty').textContent = body.error || 'Could not load this transcript.';
+    return;
+  }
+  const m = body;
+  const statusChanged = current && current._id === m._id && current.transcription_status !== m.transcription_status;
+  current = m;
+  if (!decisionId && m.decision_id) {
+    decisionId = m.decision_id;
+    $('decision-select').value = decisionId;
+    updateUrl();
+    loadTranscripts();
+  }
+  $('review-empty').hidden = true;
+  $('review').hidden = false;
+  $('r-title').textContent = m.title;
+
+  const decisionLink = m.decision
+    ? `<a href="/intake?decision=${esc(m.decision._id)}">${esc(m.decision.title || 'Untitled decision')}</a>` : 'Decision not found';
+  const file = m.file_url
+    ? ` · <a href="${esc(m.file_url)}" target="_blank" rel="noopener">${esc(m.original_filename || 'original file')}</a>` : '';
+  $('r-meta').innerHTML = `<span>${esc(formatDate(m.meeting_date, false))} · Decision: ${decisionLink}${file}</span>`;
+  const lang = m.detected_language || m.language;
+  $('r-source').innerHTML = `<span>${esc((SOURCE[m.source_type] || SOURCE.legacy).label)} · added by ${esc(m.created_by_name || 'unknown')} on ${esc(formatDate(m.created_at))}` +
+    `${lang ? ' · ' + esc(LANG[lang] || lang) : ''}${m.duration ? ' · ' + esc(formatDuration(m.duration)) : ''}</span>`;
+  $('r-status').innerHTML = badge(STATUS[m.transcription_status] || STATUS.completed);
+
+  const failed = m.transcription_status === 'failed';
+  $('r-failed').hidden = !failed;
+  $('r-error').textContent = failed ? (m.transcription_error?.message || 'Transcription failed.') : '';
+  $('r-retry').hidden = !m.can_edit;
+  $('r-retry').disabled = false;
+
+  const audio = $('r-audio');
+  if (m.source_type === 'audio' && m.file_url) {
+    if (audio.getAttribute('src') !== m.file_url) audio.src = m.file_url;
+    audio.hidden = false;
+  } else { audio.hidden = true; audio.removeAttribute('src'); }
+
+  const working = ['pending', 'processing'].includes(m.transcription_status);
+  $('r-original-label').textContent = m.source_type === 'audio'
+    ? 'Original transcript · AI-generated by Whisper, never changed'
+    : `Original transcript · ${EXTRACTION[m.extraction] || 'as first saved'}, never changed`;
+  const original = $('r-original');
+  if (working) {
+    original.textContent = 'Transcribing… this page updates by itself.';
+  } else if (m.segments.length) {
+    const unsure = m.segments.some((s) => s.uncertain);
+    original.innerHTML = (unsure ? '<p class="meta" style="margin-top:0">Lines in amber may be wrong: Whisper was not confident about them.</p>' : '') +
+      '<ul class="segments">' + m.segments.map((s) =>
+        `<li class="${s.uncertain ? 'unsure' : ''}"><span class="time">${stamp(s.start)}</span><span>${esc(s.text)}${s.uncertain ? ' <em>(low confidence)</em>' : ''}</span></li>`).join('') + '</ul>';
+  } else {
+    original.textContent = m.original_transcript || (failed ? 'No transcript yet.' : '');
+  }
+
+  $('r-review-state').textContent = m.review_status === 'reviewed'
+    ? `Human-reviewed by ${m.reviewed_by_name || 'unknown'} on ${formatDate(m.reviewed_at)} (version ${m.revision_count}).`
+    : 'Not reviewed yet. The box starts with the original text; your saved version is kept separately.';
+  if (fillEditor || statusChanged) $('review-text').value = m.reviewed_transcript ?? m.original_transcript ?? '';
+  $('review-text').disabled = !m.can_edit || working;
+  $('r-save').disabled = !m.can_edit || working;
+  if (!m.can_edit) setMsg($('r-msg'), m.source_type === 'legacy'
+    ? 'This older transcript was added on the Why page, so it is read-only here.'
+    : 'Only the uploader, the decision owner or an admin can edit this transcript.', false);
+  else if (fillEditor) $('r-msg').textContent = '';
+
+  loadRevisions();
+  if (working) pollTimer = setTimeout(() => showMeeting(false), 4000);
+  else if (statusChanged) loadTranscripts();
+}
+
+$('r-retry').addEventListener('click', async () => {
+  $('r-retry').disabled = true;
+  const { ok, body } = await api(`/meetings/${meetingId}/transcribe`, { method: 'POST' });
+  setMsg($('r-msg'), ok ? 'Transcription started again.' : (body.error || 'Could not start transcription.'), ok);
+  showMeeting(false);
+  loadTranscripts();
+});
+
+$('r-save').addEventListener('click', async () => {
+  $('r-save').disabled = true;
+  const { ok, body } = await api(`/meetings/${meetingId}/transcript`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: $('review-text').value, base_revision: current.revision_count }),
+  });
+  $('r-save').disabled = false;
+  setMsg($('r-msg'), ok ? 'Reviewed version saved. The original is unchanged.' : (body.error || 'Could not save.'), ok);
+  if (ok) { await showMeeting(true); setMsg($('r-msg'), 'Reviewed version saved. The original is unchanged.', true); loadTranscripts(); }
+});
+
+async function loadRevisions() {
+  const { ok, body } = await api(`/meetings/${meetingId}/revisions`);
+  if (!ok) { $('r-revisions').innerHTML = `<li>${esc(body.error || 'Could not load history')}</li>`; return; }
+  window.revisionTexts = Object.fromEntries(body.revisions.map((r) => [r.revision, r.text]));
+  $('r-revisions').innerHTML = body.revisions.map((r) => `<li>
+      <strong>${r.kind === 'original' ? 'Original' : `Version ${r.revision}`}</strong>
+      · ${r.kind === 'original' ? esc(r.created_by_name || 'unknown') : 'reviewed by ' + esc(r.created_by_name || 'unknown')}
+      · ${esc(formatDate(r.created_at))}
+      <button class="btn small" type="button" data-revision="${r.revision}">Show</button>
+    </li>`).join('');
+  $('r-revision-text').hidden = true;
+}
+
+$('r-revisions').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-revision]');
+  if (!btn) return;
+  $('r-revision-text').textContent = window.revisionTexts[btn.dataset.revision] || '(empty)';
+  $('r-revision-text').hidden = false;
+});
+
+/* ---------- start ---------- */
+
+(async function start() {
+  const res = await api('/meetings/config');
+  config = res.ok ? res.body : { whisper_configured: false, audio_types: [], written_types: [], max_audio_mb: 100, max_written_mb: 10 };
+  if (!config.whisper_configured) {
+    $('audio-config').hidden = false;
+    $('audio-config').textContent = res.ok
+      ? 'Audio transcription is not set up on this server yet (OPENAI_API_KEY is missing). Written transcripts still work.'
+      : (res.body.error || 'Could not load the upload settings.');
+  }
+  $('audio-types').textContent = `MP3, WAV, M4A, WEBM or MP4 · max ${config.max_audio_mb} MB`;
+  await loadDecisions();
+  updateUrl();
+  loadTranscripts();
+  refreshButtons();
+  if (meetingId) openMeeting(meetingId);
+})();
+</script>
+</body>
+</html>

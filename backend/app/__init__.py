@@ -4,6 +4,7 @@ from flask import Flask, jsonify, redirect, request, send_from_directory
 from flask_cors import CORS
 
 from .config import Config
+from .routes.risk_notes_routes import risk_notes_bp
 
 
 def create_app():
@@ -33,6 +34,7 @@ def create_app():
     app.register_blueprint(decision_bp)
     app.register_blueprint(evidence_bp)
     app.register_blueprint(risk_bp)
+    app.register_blueprint(risk_notes_bp)
     
     # Eshika: assumption capture
     from .routes.assumption_routes import assumption_bp
@@ -55,6 +57,14 @@ def create_app():
     # Pritam: "Why Did We Do This?" query and decision history timeline
     from .routes.provenance_routes import provenance_bp
     app.register_blueprint(provenance_bp)
+
+    # Ifreet: evidence -> decision linking
+    from .routes.evidence_link_routes import evidence_link_bp
+    app.register_blueprint(evidence_link_bp)
+
+    # Ifreet: meeting transcripts (audio with Whisper, or written)
+    from .routes.meeting_routes import meeting_bp
+    app.register_blueprint(meeting_bp)
 
     from .auth import current_user
     open_paths = ('/login', '/api/health', '/api/auth/login', '/api/auth/register', '/api/auth/logout')
@@ -136,6 +146,10 @@ def create_app():
         if not os.path.isdir(frontend_dir):
             return jsonify({'message': 'Frontend directory not found.'}), 200
         return send_from_directory(frontend_dir, 'timeline.html')
+
+    @app.route('/meetings')
+    def serve_meetings():
+        return send_from_directory(frontend_dir, 'meetings.html')
 
     @app.route('/admin')
     def serve_admin():
