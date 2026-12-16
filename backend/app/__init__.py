@@ -4,6 +4,7 @@ from flask import Flask, jsonify, redirect, request, send_from_directory
 from flask_cors import CORS
 
 from .config import Config
+from .routes.risk_notes_routes import risk_notes_bp
 
 
 def create_app():
@@ -33,6 +34,7 @@ def create_app():
     app.register_blueprint(decision_bp)
     app.register_blueprint(evidence_bp)
     app.register_blueprint(risk_bp)
+    app.register_blueprint(risk_notes_bp)
     
     # Eshika: assumption capture
     from .routes.assumption_routes import assumption_bp

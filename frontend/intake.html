@@ -21,7 +21,7 @@
       --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
       --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
       --low: #246e42;  --medium: #8a5d06;  --high: #a94a18;  --critical: #a62d39;
-      --tab-1: #a65810; --tab-2: #1c7067; --tab-3: #2f5a99;
+      --tab-1: #a65810; --tab-2: #1c7067; --tab-3: #2f5a99; --tab-4: #5b3f9e;
     }
     * { box-sizing: border-box; }
     body {
@@ -103,6 +103,13 @@
     .stat .v { font-size: 18px; font-weight: 600; }
     .chart-box { margin-top: 18px; padding: 14px; border-radius: 14px; box-shadow: var(--inset); height: 240px; }
     .source { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .note-row { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; padding: 12px 14px; border-radius: 14px; box-shadow: var(--raised-sm); border-left: 4px solid var(--c); }
+    .note-row textarea { min-height: 54px; }
+    .note-row .note-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+    .note-row select { width: auto; padding: 6px 10px; }
+    .note-row .field-error { grid-column: 1 / -1; }
   </style>
 </head>
 <body>
@@ -249,6 +256,24 @@
         <p class="source" id="risk-source"></p>
       </div>
     </section>
+
+    <!-- 4. Risk notes -->
+    <section class="card" style="--accent: var(--tab-4)" aria-labelledby="notes-title">
+      <div class="tab" style="background: var(--tab-4)" aria-hidden="true">4</div>
+      <div class="card-head">
+        <div class="card-icon" style="color: var(--tab-4)"><i class="ti ti-alert-octagon" aria-hidden="true"></i></div>
+        <h2 id="notes-title">Risk notes</h2>
+      </div>
+      <p class="hint">List what could go wrong before approval. Let AI suggest risks, then edit, delete or add your own and save.</p>
+      <div class="actions">
+        <button class="btn primary" type="button" id="suggest-risks" disabled><i class="ti ti-sparkles" aria-hidden="true"></i> Suggest risks</button>
+        <button class="btn" type="button" id="add-risk" disabled><i class="ti ti-plus" aria-hidden="true"></i> Add risk</button>
+        <button class="btn" type="button" id="save-risks" disabled><i class="ti ti-device-floppy" aria-hidden="true"></i> Save risk notes</button>
+      </div>
+      <div class="msg" id="risk-notes-msg" role="status"></div>
+      <ul class="list" id="risk-notes-list" aria-label="Risk notes"></ul>
+      <p class="empty" id="risk-notes-empty">No risk notes yet.</p>
+    </section>
   </div>
 </main>
 
@@ -312,17 +337,23 @@ function setMsg(el, text, ok) {
 /* ---------- decision picker ---------- */
 
 async function loadDecisions(selectId) {
-  const { ok, body } = await api('/decisions');
+  const { ok, body } = await api('/intake/decisions');
   const select = $('decision-select');
   if (!ok) { $('selected-summary').textContent = body.error || 'Could not load decisions'; return; }
+  const option = (d) => {
+    const level = IMPORTANCE[d.importance] ? ` · ${IMPORTANCE[d.importance].label}` : '';
+    return `<option value="${esc(d._id)}">${esc(d.title)}${level}</option>`;
+  };
+  const group = (label, items) => items.length ? `<optgroup label="${label}">${items.map(option).join('')}</optgroup>` : '';
   select.innerHTML = '<option value="">Choose a decision…</option>' +
-    body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+    group('Your decisions', body.decisions.filter((d) => !d.sample)) +
+    group('Suggested examples', body.decisions.filter((d) => d.sample));
   if (selectId) { select.value = selectId; selectDecision(selectId); }
 }
 
 async function selectDecision(id) {
   currentId = id;
-  document.querySelectorAll('#evidence-form button, #risk-form button').forEach((b) => (b.disabled = !id));
+  document.querySelectorAll('#evidence-form button, #risk-form button, #suggest-risks, #add-risk, #save-risks').forEach((b) => (b.disabled = !id));
   $('risk-output').hidden = true;
   if (!id) {
     $('selected-summary').innerHTML = '';
@@ -341,6 +372,7 @@ async function selectDecision(id) {
   }
   loadEvidence();
   loadRiskHistory();
+  loadRiskNotes();
 }
 
 $('decision-select').addEventListener('change', (e) => selectDecision(e.target.value));
@@ -477,6 +509,101 @@ $('risk-form').addEventListener('submit', async (e) => {
   }
   setMsg($('risk-msg'), '', true);
   showRisk(body);
+});
+
+/* ---------- 4. risk notes ---------- */
+
+const SEVERITY = {
+  low:    { label: 'Low',    color: 'var(--low)' },
+  medium: { label: 'Medium', color: 'var(--medium)' },
+  high:   { label: 'High',   color: 'var(--critical)' },
+};
+const SOURCE_LABEL = { ai: 'Suggested by AI', ai_edited: 'AI, edited by you', manual: 'Added by you' };
+
+function renderRiskNotes(notes) {
+  $('risk-notes-empty').hidden = notes.length > 0;
+  $('risk-notes-list').innerHTML = notes.map((n, i) => `
+    <li class="note-row" data-source="${esc(n.source)}" style="--c:${SEVERITY[n.severity].color}">
+      <label class="sr-only" for="note-text-${i}">Risk ${i + 1}</label>
+      <textarea id="note-text-${i}" maxlength="300">${esc(n.text)}</textarea>
+      <button class="btn icon" type="button" data-remove aria-label="Delete risk ${i + 1}"><i class="ti ti-trash" aria-hidden="true"></i></button>
+      <div class="note-meta">
+        <label for="note-sev-${i}">Severity</label>
+        <select id="note-sev-${i}">
+          ${Object.entries(SEVERITY).map(([value, info]) =>
+            `<option value="${value}" ${value === n.severity ? 'selected' : ''}>${info.label}</option>`).join('')}
+        </select>
+        <span class="source-label">${SOURCE_LABEL[n.source] || ''}</span>
+      </div>
+      <small class="field-error" data-note="${i}"></small>
+    </li>`).join('');
+}
+
+function collectRiskNotes() {
+  return [...document.querySelectorAll('#risk-notes-list .note-row')].map((row) => ({
+    text: row.querySelector('textarea').value,
+    severity: row.querySelector('select').value,
+    source: row.dataset.source,
+  }));
+}
+
+async function loadRiskNotes() {
+  setMsg($('risk-notes-msg'), '', true);
+  const { ok, body } = await api(`/decisions/${currentId}/risk-notes`);
+  renderRiskNotes(ok ? body.risk_notes : []);
+}
+
+const notesList = $('risk-notes-list');
+
+notesList.addEventListener('input', (e) => {
+  const row = e.target.closest('.note-row');
+  if (e.target.tagName === 'TEXTAREA' && row.dataset.source === 'ai') {
+    row.dataset.source = 'ai_edited';
+    row.querySelector('.source-label').textContent = SOURCE_LABEL.ai_edited;
+  }
+});
+
+notesList.addEventListener('change', (e) => {
+  if (e.target.tagName === 'SELECT') e.target.closest('.note-row').style.setProperty('--c', SEVERITY[e.target.value].color);
+});
+
+notesList.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-remove]')) return;
+  e.target.closest('.note-row').remove();
+  renderRiskNotes(collectRiskNotes());
+});
+
+$('add-risk').addEventListener('click', () => {
+  renderRiskNotes([...collectRiskNotes(), { text: '', severity: 'medium', source: 'manual' }]);
+  const boxes = notesList.querySelectorAll('textarea');
+  boxes[boxes.length - 1].focus();
+});
+
+$('suggest-risks').addEventListener('click', async () => {
+  setMsg($('risk-notes-msg'), 'Asking the AI for suggestions…', true);
+  const { ok, body } = await api(`/decisions/${currentId}/risk-notes/suggest`, { method: 'POST' });
+  if (!ok) { setMsg($('risk-notes-msg'), body.error || 'AI suggestions are unavailable.', false); return; }
+  renderRiskNotes([...collectRiskNotes(), ...body.suggestions]);
+  setMsg($('risk-notes-msg'), 'Review the suggestions, then save.', true);
+});
+
+$('save-risks').addEventListener('click', async () => {
+  notesList.querySelectorAll('.field-error').forEach((el) => (el.textContent = ''));
+  const { ok, body } = await api(`/decisions/${currentId}/risk-notes`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ risk_notes: collectRiskNotes() }),
+  });
+  if (ok) {
+    renderRiskNotes(body.risk_notes);
+    setMsg($('risk-notes-msg'), 'Risk notes saved.', true);
+    return;
+  }
+  Object.entries(body.errors || {}).forEach(([index, text]) => {
+    const el = notesList.querySelector(`.field-error[data-note="${index}"]`);
+    if (el) el.textContent = text;
+  });
+  setMsg($('risk-notes-msg'), body.error || 'Please fix the highlighted risks.', false);
 });
 
 loadDecisions();
