@@ -253,3 +253,31 @@ def review_decision(decision_id):
         {'round': max(activity.approval_round(db, decision['_id']), 1), 'step': step['order'],
          'approver': g.user['name'], 'comment': comment or None, 'decision_status': new_status})
     return jsonify(chain_json(get_db().decisions.find_one({'_id': decision['_id']}))), 200
+
+
+# ---------- Eshika Module 3: Approval Sign-off Log ----------
+# The records are written by review_decision() above through Pritam's activity log
+# (activity_logs collection, append-only). This route only reads them: there is
+# deliberately no route to create, edit or delete a sign-off record.
+
+@approval_bp.route('/decisions/<decision_id>/signoffs', methods=['GET'])
+@login_required
+def signoff_log(decision_id):
+    decision, error = find_decision(decision_id)
+    if error:
+        return error
+    db = get_db()
+    activity.ensure_indexes(db)
+    logs = db.activity_logs.find({'decision_id': decision['_id'],
+                                  'type': {'$in': list(activity.REVIEW_TYPES)}}).sort('created_at', 1)
+    signoffs = [{
+        '_id': str(log['_id']),
+        'approver_id': str(log['actor_id']) if log.get('actor_id') else None,
+        'approver_name': log.get('metadata', {}).get('approver') or log.get('actor_name'),
+        'action': log['type'],
+        'comment': log.get('metadata', {}).get('comment'),
+        'signed_at': log['created_at'].replace(tzinfo=timezone.utc).isoformat(),  # MongoDB gives back UTC without a zone
+        'round': log.get('metadata', {}).get('round'),
+        'step': log.get('metadata', {}).get('step'),
+    } for log in logs]
+    return jsonify({'decision': chain_json(decision), 'count': len(signoffs), 'signoffs': signoffs}), 200
