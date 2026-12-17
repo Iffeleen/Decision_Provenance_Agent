@@ -314,9 +314,17 @@
             color: var(--muted);
         }
 
-        .btn.ok { color: var(--ok); }
-        .btn.danger { color: var(--err); }
-        .btn.blue { color: var(--tab-2); }
+        .btn.ok {
+            color: var(--ok);
+        }
+
+        .btn.danger {
+            color: var(--err);
+        }
+
+        .btn.blue {
+            color: var(--tab-2);
+        }
 
         .row-btns {
             display: flex;
@@ -469,12 +477,22 @@
         <section class="card" aria-labelledby="chain-title">
             <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
             <div class="card-head">
-                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-list-numbers"
-                        aria-hidden="true"></i></div>
+                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-list-numbers" aria-hidden="true"></i>
+                </div>
                 <h2 id="chain-title">Approval status</h2>
             </div>
             <p class="hint" id="chain-hint">Choose a decision to see who has approved it.</p>
             <ul class="list" id="step-list"></ul>
+        </section>
+        <!-- 3. Eshika Module 3: sign-off log (read-only history of every review) -->
+        <section class="card" aria-labelledby="log-title" style="grid-column: 1 / -1">
+            <div class="tab" style="background: var(--ok)" aria-hidden="true">3</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--ok)"><i class="ti ti-signature" aria-hidden="true"></i></div>
+                <h2 id="log-title">Sign-off log</h2>
+            </div>
+            <p class="hint" id="log-hint">Choose a decision to see every sign-off.</p>
+            <ul class="list" id="log-list"></ul>
         </section>
     </main>
 
@@ -482,11 +500,15 @@
         const API = '/api';  // same server that serves this page
         const me = JSON.parse(sessionStorage.getItem('dpa_user') || '{}');  // only for showing; the server checks everything
         const $ = (id) => document.getElementById(id);
-        const STATUS_COLOR = { draft: 'var(--muted)', pending: 'var(--warn)', approved: 'var(--ok)',
-                               rejected: 'var(--err)', changes_requested: 'var(--tab-2)', in_progress: 'var(--tab-2)' };
+        const STATUS_COLOR = {
+            draft: 'var(--muted)', pending: 'var(--warn)', approved: 'var(--ok)',
+            rejected: 'var(--err)', changes_requested: 'var(--tab-2)', in_progress: 'var(--tab-2)'
+        };
         // Which list each role sees in the picker
-        const LISTS = { proposer: ['/approvals/mine', 'My decisions'], admin: ['/approvals/all', 'All decisions'],
-                        approver: ['/approvals/inbox', 'Waiting for me'], auditor: ['/approvals/all', 'All decisions'] };
+        const LISTS = {
+            proposer: ['/approvals/mine', 'My decisions'], admin: ['/approvals/all', 'All decisions'],
+            approver: ['/approvals/inbox', 'Waiting for me'], auditor: ['/approvals/all', 'All decisions']
+        };
         let decision = null;   // the chosen decision
         let approvers = [];    // everyone with the approver role
         let picked = [];       // approver ids, in order
@@ -537,7 +559,7 @@
             list.innerHTML = decision.approval_steps.length ? decision.approval_steps.map((s) => `<li class="item">
       <div class="head"><span class="step-no">${s.order}</span><span class="title">${esc(s.approver_name)}</span>${badge(s.status)}</div>
       ${s.comment ? `<p class="desc">"${esc(s.comment)}"</p>` : ''}
-      ${s.acted_at ? `<div class="meta">${esc(new Date(s.acted_at).toLocaleString())}</div>` : ''}
+      ${s.acted_at ? `<div class="meta">${esc(new Date(s.acted_at + 'Z').toLocaleString())}</div>` : ''}
     </li>`).join('') : '<li class="empty">No approvers assigned yet.</li>';
         }
 
@@ -578,6 +600,20 @@
             }
             $('comment').value = '';
         }
+        // Eshika Module 3: every sign-off, oldest first. The server writes these; nobody can edit them.
+        async function showSignoffs() {
+            const list = $('log-list');
+            list.innerHTML = '';
+            if (!decision) { $('log-hint').textContent = 'Choose a decision to see every sign-off.'; return; }
+            const { ok, body } = await api(`/decisions/${decision._id}/signoffs`);
+            if (!ok) { $('log-hint').textContent = body.error || 'Could not load the sign-off log'; return; }
+            $('log-hint').textContent = body.count ? `${body.count} sign-off record(s), oldest first.` : 'No one has signed off on this decision yet.';
+            list.innerHTML = body.signoffs.map((s) => `<li class="item">
+      <div class="head"><span class="title">${esc(s.approver_name)}</span>${badge(s.action)}</div>
+      ${s.comment ? `<p class="desc">"${esc(s.comment)}"</p>` : ''}
+      <div class="meta">${esc(new Date(s.signed_at).toLocaleString())} · round ${esc(s.round)}, step ${esc(s.step)}</div>
+    </li>`).join('');
+        }
 
         async function loadDecision(id) {
             decision = null;
@@ -587,6 +623,7 @@
             }
             showActions();
             showChain();
+            showSignoffs();
         }
 
         // After a change: show the message and reload the list and the decision
