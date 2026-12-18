@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // Not logged in? Go to the login page first.
+        if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+    </script>
+    <title>Decision Review — Decision Provenance Agent</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+
+        :root {
+            --bg: #e4e8ee;
+            --shadow-dark: #c3c9d2;
+            --shadow-light: #ffffff;
+            --text: #2b3546;
+            --muted: #566173;
+            --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+            --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+            --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+            --ok: #246e42;
+            --warn: #8a5d06;
+            --err: #a62d39;
+            --tab-1: #2a7a52;
+            --tab-2: #6a3d8f;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--tab-2);
+            outline-offset: 3px;
+        }
+
+        header {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 28px 24px 8px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            margin: 0;
+            flex: 1;
+        }
+
+        .back {
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            box-shadow: var(--raised-sm);
+            color: var(--muted);
+        }
+
+        .picker {
+            max-width: 1180px;
+            margin: 16px auto 0;
+            padding: 0 24px;
+        }
+
+        .picker-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 20px;
+            border-radius: 18px;
+            box-shadow: var(--raised);
+        }
+
+        .picker label {
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .picker select {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        main {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            position: relative;
+            border-radius: 20px;
+            box-shadow: var(--raised);
+            padding: 24px 76px 24px 24px;
+        }
+
+        .tab {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 52px;
+            border-radius: 0 20px 20px 0;
+            display: flex;
+            justify-content: center;
+            padding-top: 16px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .card-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            box-shadow: var(--raised-sm);
+            font-size: 22px;
+        }
+
+        .card h2 {
+            font-size: 17px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .card .hint {
+            color: var(--muted);
+            margin: 0 0 18px;
+            font-size: 14px;
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field>label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        input[type=text],
+        input[type=date],
+        textarea,
+        select {
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            padding: 11px 14px;
+            background: var(--bg);
+            box-shadow: var(--inset);
+            color: var(--text);
+            font: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 76px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 14px;
+            padding: 11px 20px;
+            background: var(--bg);
+            box-shadow: var(--raised-sm);
+            color: var(--tab-1);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:active {
+            box-shadow: var(--inset);
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .msg {
+            margin-top: 12px;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        .msg.ok {
+            color: var(--ok);
+        }
+
+        .msg.err {
+            color: var(--err);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c);
+            box-shadow: var(--inset);
+        }
+
+        .list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 12px;
+        }
+
+        .item {
+            padding: 12px 14px;
+            border-radius: 14px;
+            box-shadow: var(--raised-sm);
+        }
+
+        .item .title {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .item .desc {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 4px 0 0;
+            overflow-wrap: anywhere;
+        }
+
+        .item .meta {
+            font-size: 13px;
+            color: var(--muted);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .empty {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .btn.small {
+            padding: 6px 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .btn.small.danger {
+            color: var(--err);
+        }
+
+        .btn.plain {
+            color: var(--muted);
+        }
+
+        /* ---- shared with Task Management ---- */
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        @media (max-width: 520px) {
+            .row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .chip {
+            border: none;
+            border-radius: 999px;
+            padding: 6px 12px;
+            background: var(--bg);
+            box-shadow: var(--raised-sm);
+            color: var(--muted);
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .chip[aria-pressed=true] {
+            box-shadow: var(--inset);
+            color: var(--tab-2);
+        }
+
+        .status-select {
+            width: auto;
+            padding: 5px 10px;
+            font-size: 13px;
+            border-radius: 10px;
+        }
+
+        .history {
+            margin-top: 8px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .history summary {
+            cursor: pointer;
+        }
+
+        .history ol {
+            margin: 6px 0 0;
+            padding-left: 20px;
+        }
+
+        /* ---- Decision Review ---- */
+
+        .wide {
+            grid-column: 1 / -1;
+        }
+
+        .stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat {
+            flex: 1;
+            min-width: 110px;
+            padding: 10px 14px;
+            border-radius: 14px;
+            box-shadow: var(--inset);
+        }
+
+        .stat b {
+            display: block;
+            font-size: 22px;
+            color: var(--c, var(--text));
+        }
+
+        .stat span {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .toolbar .filters {
+            margin: 0;
+            flex: 1;
+        }
+
+        .type-switch {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .reviews {
+            margin: 6px 0 0;
+            padding-left: 20px;
+        }
+
+        .reviews li {
+            margin-bottom: 6px;
+        }
+
+        .score {
+            font-weight: 700;
+        }
+
+        .picked {
+            outline: 2px solid var(--tab-2);
+            outline-offset: 2px;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Decision review &amp; assumption monitoring</h1>
+        <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+    </header>
+
+    <section class="picker" aria-label="Choose a decision">
+        <div class="picker-inner">
+            <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+            <select id="decision-select">
+                <option value="">Choose a decision…</option>
+            </select>
+        </div>
+    </section>
+
+    <main>
+        <!-- 1. Add an assumption or a risk to monitor -->
+        <section class="card" aria-labelledby="add-title">
+            <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-eye-plus" aria-hidden="true"></i></div>
+                <h2 id="add-title">Add something to monitor</h2>
+            </div>
+            <p class="hint">An assumption the decision depends on, or a risk that could hurt it, with a date to review it.</p>
+
+            <div class="type-switch" role="group" aria-label="What are you adding?">
+                <button class="chip" type="button" data-type="assumption" aria-pressed="true"><i class="ti ti-bulb" aria-hidden="true"></i> Assumption</button>
+                <button class="chip" type="button" data-type="risk" aria-pressed="false"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Risk</button>
+            </div>
+
+            <form id="add-form" novalidate>
+                <div class="field">
+                    <label for="title" id="title-label">Assumption</label>
+                    <input type="text" id="title" maxlength="200" placeholder="The vendor keeps its prices for 2 years" required>
+                </div>
+                <div class="field">
+                    <label for="description">Details</label>
+                    <textarea id="description" maxlength="2000" placeholder="Why we believe this, or what could happen"></textarea>
+                </div>
+                <div id="risk-fields" hidden>
+                    <div class="row">
+                        <div class="field">
+                            <label for="likelihood">Likelihood</label>
+                            <select id="likelihood">
+                                <option value="low">Low</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="high">High</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="impact">Impact</label>
+                            <select id="impact">
+                                <option value="low">Low</option>
+                                <option value="medium" selected>Medium</option>
+                                <option value="high">High</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label for="owner">Risk owner</label>
+                        <input type="text" id="owner" maxlength="100" placeholder="Who watches this risk">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="review_date">Review date</label>
+                    <input type="date" id="review_date" required>
+                </div>
+                <button class="btn" type="submit" id="add-btn" disabled><i class="ti ti-device-floppy" aria-hidden="true"></i> <span id="add-label">Save assumption</span></button>
+                <div class="msg" id="add-msg" role="status"></div>
+            </form>
+        </section>
+
+        <!-- 2. Record a review with new evidence -->
+        <section class="card" aria-labelledby="review-title">
+            <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-zoom-check" aria-hidden="true"></i></div>
+                <h2 id="review-title">Record a review</h2>
+            </div>
+            <p class="hint">Check an item against new evidence. Your verdict updates its status.</p>
+
+            <form id="review-form" novalidate>
+                <div class="field">
+                    <label for="item">Item to review</label>
+                    <select id="item" required>
+                        <option value="">Choose a decision first…</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="verdict">Verdict</label>
+                    <select id="verdict" required></select>
+                </div>
+                <div class="field">
+                    <label for="note">What did you find?</label>
+                    <textarea id="note" maxlength="2000" placeholder="The vendor announced a 5% price rise for next year" required></textarea>
+                </div>
+                <div class="field">
+                    <label for="evidence">Evidence (link or source, optional)</label>
+                    <input type="text" id="evidence" maxlength="500" placeholder="Vendor email, 12 Dec">
+                </div>
+                <div class="field">
+                    <label for="next_review_date">Next review date (optional)</label>
+                    <input type="date" id="next_review_date">
+                </div>
+                <button class="btn" type="submit" id="review-btn" disabled style="color: var(--tab-2)"><i class="ti ti-checks" aria-hidden="true"></i> Save review</button>
+                <div class="msg" id="review-msg" role="status"></div>
+            </form>
+        </section>
+
+        <!-- 3. Monitoring board -->
+        <section class="card wide" aria-labelledby="board-title">
+            <div class="tab" style="background: #2f5a99" aria-hidden="true">3</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: #2f5a99"><i class="ti ti-radar" aria-hidden="true"></i></div>
+                <h2 id="board-title">Monitoring board</h2>
+            </div>
+            <p class="hint" id="board-hint">Choose a decision to see its assumptions and risks.</p>
+            <div class="stats" id="stats" hidden></div>
+            <div class="filters" id="filters" hidden></div>
+            <ul class="list" id="board"></ul>
+        </section>
+    </main>
+
+    <script>
+        const API = '/api';  // same server that serves this page
+        const $ = (id) => document.getElementById(id);
+
+        // Stops user text from being run as HTML
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (c) =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        async function api(path, options) {
+            try {
+                const res = await fetch(API + path, options);
+                const body = await res.json().catch(() => ({}));
+                return { ok: res.ok, body };
+            } catch {
+                return { ok: false, body: { error: 'Cannot reach the server. Is it running?' } };
+            }
+        }
+
+        // MongoDB gives times in UTC; show them in the user's local time
+        function localTime(iso) {
+            const hasZone = /Z$|[+-]\d\d:\d\d$/.test(iso);
+            return new Date(hasZone ? iso : iso + 'Z').toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+        }
+
+        function sendJson(method, body) {
+            return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+        }
+
+        function setMsg(id, text, ok) {
+            $(id).textContent = text;
+            $(id).className = 'msg ' + (ok ? 'ok' : 'err');
+        }
+
+        async function loadDecisions() {
+            const { ok, body } = await api('/decisions');
+            if (!ok) return;
+            $('decision-select').innerHTML = '<option value="">Choose a decision…</option>' +
+                body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+            // Opened from another page with ?decision=<id>: choose it straight away
+            const wanted = new URLSearchParams(location.search).get('decision');
+            if (wanted && body.decisions.some((d) => d._id === wanted)) {
+                $('decision-select').value = wanted;
+                $('decision-select').dispatchEvent(new Event('change'));
+            }
+        }
+
+        const STATUS = {
+            active: ['Active', 'var(--tab-2)'], validated: ['Validated', 'var(--ok)'], invalid: ['Invalid', 'var(--err)'],
+            open: ['Open', 'var(--warn)'], mitigated: ['Mitigated', 'var(--ok)'], occurred: ['Occurred', 'var(--err)'],
+        };
+        const STATE = {
+            overdue: ['Review overdue', 'var(--err)', 'ti-alarm'], due_today: ['Review due today', 'var(--warn)', 'ti-clock'],
+            due_soon: ['Review due soon', 'var(--warn)', 'ti-clock'], scheduled: ['Scheduled', 'var(--muted)', 'ti-calendar'],
+            closed: ['Closed', 'var(--ok)', 'ti-lock'],
+        };
+        const VERDICTS = {
+            assumption: { supports: 'Evidence supports it (validated)', weakens: 'Evidence weakens it (keep watching)', contradicts: 'Evidence contradicts it (invalid)' },
+            risk: { still_open: 'Still a risk (open)', mitigated: 'We dealt with it (mitigated)', occurred: 'It happened (occurred)' },
+        };
+        const FILTERS = [['all', 'All'], ['due', 'Needs review'], ['assumption', 'Assumptions'], ['risk', 'Risks']];
+        let currentId = '';
+        let addType = 'assumption';
+        let filter = 'all';
+        let items = [];
+
+        function badge(label, color, icon) {
+            return `<span class="badge" style="--c:${color}">${icon ? `<i class="ti ${icon}" aria-hidden="true"></i>` : ''}${esc(label)}</span>`;
+        }
+
+        // Switch the add form between assumption and risk
+        document.querySelector('.type-switch').addEventListener('click', (e) => {
+            const chip = e.target.closest('[data-type]');
+            if (!chip) return;
+            addType = chip.dataset.type;
+            document.querySelectorAll('.type-switch .chip').forEach((c) => c.setAttribute('aria-pressed', c === chip));
+            $('risk-fields').hidden = addType !== 'risk';
+            $('title-label').textContent = addType === 'risk' ? 'Risk' : 'Assumption';
+            $('title').placeholder = addType === 'risk' ? 'Data migration takes longer than planned' : 'The vendor keeps its prices for 2 years';
+            $('add-label').textContent = addType === 'risk' ? 'Save risk' : 'Save assumption';
+        });
+
+        $('add-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fields = { decision_id: currentId, title: $('title').value, description: $('description').value, review_date: $('review_date').value };
+            if (addType === 'risk') Object.assign(fields, { likelihood: $('likelihood').value, impact: $('impact').value, owner: $('owner').value });
+            // Assumptions use Eshika's existing endpoint; risks use the new one
+            const { ok, body } = await api(addType === 'risk' ? '/risks' : '/assumptions', sendJson('POST', fields));
+            if (!ok) { setMsg('add-msg', body.error || 'Could not save', false); return; }
+            setMsg('add-msg', addType === 'risk' ? 'Risk saved.' : 'Assumption saved.', true);
+            $('add-form').reset();
+            loadBoard();
+        });
+
+        function fillVerdicts() {
+            const item = items.find((i) => i._id === $('item').value);
+            $('verdict').innerHTML = item
+                ? Object.entries(VERDICTS[item.type]).map(([v, label]) => `<option value="${v}">${label}</option>`).join('')
+                : '';
+        }
+        $('item').addEventListener('change', fillVerdicts);
+
+        $('review-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const item = items.find((i) => i._id === $('item').value);
+            if (!item) { setMsg('review-msg', 'Choose an item to review.', false); return; }
+            const body = { item_type: item.type, item_id: item._id, verdict: $('verdict').value, note: $('note').value, evidence: $('evidence').value };
+            if ($('next_review_date').value) body.next_review_date = $('next_review_date').value;
+            const res = await api('/reviews', sendJson('POST', body));
+            if (!res.ok) { setMsg('review-msg', res.body.error || 'Could not save the review', false); return; }
+            const now = STATUS[res.body.item.status][0];
+            setMsg('review-msg', `Review saved. "${item.title}" is now ${now.toLowerCase()}.`, true);
+            $('note').value = $('evidence').value = $('next_review_date').value = '';
+            loadBoard(item._id);
+        });
+
+        function renderStats(s) {
+            const stats = [['Overdue', s.overdue, 'var(--err)'], ['Due within 7 days', s.due_soon, 'var(--warn)'],
+                ['Being monitored', s.monitored, 'var(--tab-2)'], ['Closed', s.closed, 'var(--ok)']];
+            $('stats').innerHTML = stats.map(([label, n, c]) => `<div class="stat" style="--c:${c}"><b>${n}</b><span>${label}</span></div>`).join('');
+            $('stats').hidden = false;
+        }
+
+        function renderBoard() {
+            const due = (i) => ['overdue', 'due_today', 'due_soon'].includes(i.review_state);
+            const shown = items.filter((i) => filter === 'all' || (filter === 'due' ? due(i) : i.type === filter));
+            const counts = { all: items.length, due: items.filter(due).length, assumption: items.filter((i) => i.type === 'assumption').length, risk: items.filter((i) => i.type === 'risk').length };
+            $('filters').innerHTML = FILTERS.map(([v, label]) =>
+                `<button class="chip" type="button" data-filter="${v}" aria-pressed="${v === filter}">${label} (${counts[v]})</button>`).join('');
+            $('filters').hidden = false;
+            $('board').innerHTML = shown.length ? shown.map((i) => {
+                const [statusLabel, statusColor] = STATUS[i.status] || [i.status, 'var(--muted)'];
+                const [stateLabel, stateColor, stateIcon] = STATE[i.review_state];
+                const risk = i.type === 'risk'
+                    ? `<span>Likelihood ${esc(i.likelihood)} × impact ${esc(i.impact)} = <span class="score">${i.score}/9</span></span>${i.owner ? `<span><i class="ti ti-user" aria-hidden="true"></i> ${esc(i.owner)}</span>` : ''}`
+                    : '';
+                const history = i.reviews.map((r) => `<li><b>${esc(VERDICTS[i.type][r.verdict] || r.verdict)}</b> · ${esc(localTime(r.created_at))}${r.reviewer_name ? ` · ${esc(r.reviewer_name)}` : ''}<br>${esc(r.note)}${r.evidence ? `<br><i class="ti ti-paperclip" aria-hidden="true"></i> ${esc(r.evidence)}` : ''}</li>`).join('');
+                return `<li class="item">
+      <div class="title">${i.type === 'risk' ? '<i class="ti ti-alert-triangle" aria-hidden="true"></i>' : '<i class="ti ti-bulb" aria-hidden="true"></i>'} ${esc(i.title)}</div>
+      ${i.description ? `<p class="desc">${esc(i.description)}</p>` : ''}
+      <div class="meta">
+        ${badge(i.type === 'risk' ? 'Risk' : 'Assumption', 'var(--muted)')}
+        ${badge(statusLabel, statusColor)}
+        ${badge(stateLabel, stateColor, stateIcon)}
+        <span><i class="ti ti-calendar" aria-hidden="true"></i> Review ${esc((i.review_date || '').slice(0, 10))}</span>
+        ${risk}
+        <span class="actions">
+          <button class="btn small" type="button" data-review="${esc(i._id)}"><i class="ti ti-zoom-check" aria-hidden="true"></i> Review</button>
+          ${i.type === 'risk' ? `<button class="btn small danger" type="button" data-delete="${esc(i._id)}"><i class="ti ti-trash" aria-hidden="true"></i> Delete</button>` : ''}
+        </span>
+      </div>
+      <details class="history"><summary>Review history (${i.reviews.length})</summary>${history ? `<ol class="reviews">${history}</ol>` : '<p>No reviews yet.</p>'}</details>
+    </li>`;
+            }).join('') : '<li class="empty">Nothing here.</li>';
+        }
+
+        async function loadBoard(keepItem) {
+            if (!currentId) return;
+            const { ok, body } = await api(`/decisions/${currentId}/monitoring`);
+            if (!ok) { $('board-hint').textContent = body.error || 'Could not load the board'; return; }
+            items = body.items;
+            $('board-hint').textContent = items.length
+                ? 'Overdue and soonest reviews first. Closed items are at the bottom.'
+                : 'Nothing monitored yet. Add an assumption or a risk.';
+            renderStats(body.summary);
+            renderBoard();
+            $('item').innerHTML = '<option value="">Choose an item…</option>' + items.map((i) =>
+                `<option value="${esc(i._id)}">${i.type === 'risk' ? 'Risk' : 'Assumption'}: ${esc(i.title)}</option>`).join('');
+            $('item').value = keepItem || '';
+            fillVerdicts();
+        }
+
+        $('filters').addEventListener('click', (e) => {
+            const chip = e.target.closest('[data-filter]');
+            if (!chip) return;
+            filter = chip.dataset.filter;
+            renderBoard();
+        });
+
+        $('board').addEventListener('click', async (e) => {
+            const reviewBtn = e.target.closest('[data-review]');
+            const deleteBtn = e.target.closest('[data-delete]');
+            if (reviewBtn) {
+                $('item').value = reviewBtn.dataset.review;
+                fillVerdicts();
+                setMsg('review-msg', '', true);
+                $('review-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                $('note').focus({ preventScroll: true });
+            }
+            if (deleteBtn && confirm('Delete this risk and its review history?')) {
+                const { ok, body } = await api(`/risks/${deleteBtn.dataset.delete}`, { method: 'DELETE' });
+                setMsg('review-msg', ok ? 'Risk deleted.' : (body.error || 'Could not delete'), ok);
+                loadBoard();
+            }
+        });
+
+        $('decision-select').addEventListener('change', (e) => {
+            currentId = e.target.value;
+            filter = 'all';
+            items = [];
+            $('add-btn').disabled = $('review-btn').disabled = !currentId;
+            setMsg('add-msg', '', true);
+            setMsg('review-msg', '', true);
+            $('board').innerHTML = '';
+            $('stats').hidden = $('filters').hidden = true;
+            $('item').innerHTML = '<option value="">Choose a decision first…</option>';
+            $('verdict').innerHTML = '';
+            $('board-hint').textContent = 'Choose a decision to see its assumptions and risks.';
+            loadBoard();
+        });
+
+        const today = new Date().toISOString().slice(0, 10);
+        $('review_date').min = today;
+        $('next_review_date').min = today;
+        loadDecisions();
+    </script>
+</body>
+
+</html>

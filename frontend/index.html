@@ -41,6 +41,27 @@
       letter-spacing: 0.06em;
     }
 
+    /* ---- Notification bell (Sifat) ---- */
+    .bell {
+      position: relative;
+      display: inline-flex;
+    }
+
+    .bell-count {
+      position: absolute;
+      top: -7px;
+      right: -9px;
+      min-width: 18px;
+      padding: 0 5px;
+      border-radius: 9px;
+      background: #a62d39;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 18px;
+      text-align: center;
+    }
+
     /* ---- Hero ---- */
     .hero {
       padding: 4rem 1rem 2.5rem;
@@ -214,6 +235,12 @@
 
     <span class="navbar-brand mx-auto">Decision Provenance Agent</span>
     <span class="navbar-label me-3" id="who"></span>
+    <!-- Sifat: notification bell with the unread count -->
+    <a href="/alerts" class="bell me-3" id="bell" aria-label="Notifications">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a1a2e" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" /></svg>
+      <span class="bell-count" id="bell-count" hidden></span>
+    </a>
     <button type="button" class="btn btn-outline-secondary btn-sm" style="width:120px;" id="logout-btn">Log out</button>
   </nav>
 
@@ -295,6 +322,46 @@
         track them from Pending to Completed.
       </p>
       <span class="feature-btn">Open Tasks →</span>
+    </a>
+    <!-- Sifat: Modules 2-4 -->
+    <a href="/review" class="feature-card" style="margin-top:20px;">
+      <div class="feature-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /><path d="M8 11l2 2 4-4" />
+        </svg>
+      </div>
+      <div class="feature-title">Decision Review &amp; Monitoring</div>
+      <p class="feature-desc">
+        Add assumptions and risks with review dates, record new evidence, and see which ones still hold.
+      </p>
+      <span class="feature-btn">Open Review →</span>
+    </a>
+    <a href="/alerts" class="feature-card" style="margin-top:20px;">
+      <div class="feature-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" />
+        </svg>
+      </div>
+      <div class="feature-title">Deadline &amp; Stakeholder Alerts</div>
+      <p class="feature-desc">
+        See alerts for upcoming task deadlines and review dates. Assigned people also get an email.
+      </p>
+      <span class="feature-btn">Open Alerts →</span>
+    </a>
+    <a href="/followup" class="feature-card" style="margin-top:20px;">
+      <div class="feature-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 8v4l2 2" /><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
+        </svg>
+      </div>
+      <div class="feature-title">Follow-Up Activity Log</div>
+      <p class="feature-desc">
+        A record of every change to tasks and review items: what changed and when. Download it as a PDF.
+      </p>
+      <span class="feature-btn">Open Follow-Up Log →</span>
     </a>
     <a href="/approvals" class="feature-card" style="margin-top:20px;">
       <div class="feature-icon">
@@ -415,6 +482,14 @@
     const user = JSON.parse(sessionStorage.getItem('dpa_user') || '{}');
     document.getElementById('who').textContent = user.name ? `${user.name} · ${user.role}` : '';
     document.getElementById('admin-card').hidden = user.role !== 'admin';
+    // Sifat: unread alerts on the bell (opening it also runs the deadline check if it is due)
+    fetch('/api/notifications?unread=1').then((r) => r.ok ? r.json() : null).then((body) => {
+      if (!body || !body.unread) return;
+      const count = document.getElementById('bell-count');
+      count.textContent = body.unread > 99 ? '99+' : body.unread;
+      count.hidden = false;
+      document.getElementById('bell').setAttribute('aria-label', `Notifications, ${body.unread} unread`);
+    }).catch(() => {});
     document.getElementById('logout-btn').addEventListener('click', async () => {
       await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
       sessionStorage.removeItem('dpa_user');

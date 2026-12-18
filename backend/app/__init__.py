@@ -66,6 +66,16 @@ def create_app():
     from .routes.meeting_routes import meeting_bp
     app.register_blueprint(meeting_bp)
 
+    # Sifat: decision review, alerts, follow-up activity log
+    from .routes.review_routes import review_bp
+    from .routes.alert_routes import alert_bp
+    from .routes.followup_routes import followup_bp
+    app.register_blueprint(review_bp)
+    app.register_blueprint(alert_bp)
+    app.register_blueprint(followup_bp)
+    from .alerts import start_scheduler
+    start_scheduler(app)
+
     from .auth import current_user
     open_paths = ('/login', '/api/health', '/api/auth/login', '/api/auth/register', '/api/auth/logout')
 
@@ -150,6 +160,12 @@ def create_app():
     @app.route('/meetings')
     def serve_meetings():
         return send_from_directory(frontend_dir, 'meetings.html')
+
+    # Sifat: pages for review and monitoring, alerts, follow-up log
+    for path, page in (('/review', 'review.html'), ('/alerts', 'alerts.html'),
+                       ('/followup', 'followup.html')):
+        app.add_url_rule(path, f'serve_{page.split(".")[0].replace("-", "_")}',
+                         lambda page=page: send_from_directory(frontend_dir, page))
 
     @app.route('/admin')
     def serve_admin():
