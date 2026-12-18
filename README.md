@@ -337,6 +337,72 @@ pip install mongomock
 python -m unittest tests/test_task_routes.py
 ```
 
+## Module 2 — Decision Review and Assumption Monitoring (Sifat)
+
+### What This Feature Does
+
+- Users add **assumptions** (using the existing `POST /api/assumptions`) and **risks** (new: likelihood, impact, owner) to a decision, each with a **review date**.
+- Users **record a review** with new evidence. The verdict changes the item's status:
+  - assumption: `supports` → validated, `weakens` → active (keep watching), `contradicts` → invalid
+  - risk: `still_open` → open, `mitigated` → mitigated, `occurred` → occurred
+- A **monitoring board** shows every assumption and risk with its review state (overdue, due today, due soon, scheduled, closed), its review history, and a risk score (likelihood × impact, from 1 to 9).
+- Every change is written to the shared activity log, so it appears in the Timeline.
+
+**Page:** `http://localhost:1455/review`  ·  **Files:** `backend/app/routes/review_routes.py`, `frontend/review.html`  ·  **Collections:** `risks`, `reviews`
+
+| Method | Endpoint | What it does |
+|---|---|---|
+| POST | `/api/risks` | Add a risk: `decision_id`, `title`, `likelihood`, `impact`, `review_date`, optional `description`, `owner` |
+| GET | `/api/decisions/<id>/risks` | Risks of a decision |
+| PUT | `/api/risks/<id>` | Edit a risk |
+| DELETE | `/api/risks/<id>` | Delete a risk and its reviews |
+| POST | `/api/reviews` | Record a review: `item_type` (assumption/risk), `item_id`, `verdict`, `note`, optional `evidence`, `next_review_date` |
+| GET | `/api/decisions/<id>/monitoring` | Monitoring board: all assumptions and risks with review history and a summary |
+
+## Module 3 — Deadline and Stakeholder Alerts (Sifat)
+
+### What This Feature Does
+
+- The system checks **task deadlines** and **assumption/risk review dates**, and creates a notification when one is overdue, due today, or due within `ALERT_DAYS_AHEAD` days (default 3).
+- Who gets it: the person the task is assigned to (or the risk owner), if they have an account, and the decision's proposer (the stakeholder). The same alert is never created twice.
+- Notifications show on the **Alerts** page and as a **bell with an unread count** on the Home page.
+- With `ALERT_EMAILS=on` and SMTP settings in `.env`, each person also gets **one email** listing their new alerts (Python `smtplib`; Gmail works with an App Password).
+- How it runs automatically: with `ALERT_SCHEDULER=on` a background job (APScheduler) checks every `ALERT_CHECK_MINUTES`. Also, opening the alerts runs a check if the last one is more than 10 minutes old.
+
+**Page:** `http://localhost:1455/alerts`  ·  **Files:** `backend/app/alerts.py`, `backend/app/routes/alert_routes.py`, `frontend/alerts.html`  ·  **Collections:** `notifications`, `alert_runs`
+
+| Method | Endpoint | What it does |
+|---|---|---|
+| GET | `/api/notifications` | My notifications (`?unread=1` for unread only) |
+| PATCH | `/api/notifications/<id>/read` | Mark one as read |
+| POST | `/api/notifications/read-all` | Mark all mine as read |
+| POST | `/api/alerts/run` | Run the deadline check now |
+| GET | `/api/alerts/status` | Last check time and settings |
+
+## Module 4 — Follow-Up Activity Log (Sifat)
+
+- A table of every change made to **tasks** and **review items** (assumptions, risks, reviews): what changed (from → to), when, and by whom. Filter by everything / tasks / review items.
+- **Download as PDF** (ReportLab).
+- It reads the shared `activity_logs` collection, and adds task status changes from each task's `status_history` that happened before the activity log existed.
+
+**Page:** `http://localhost:1455/followup`  ·  **Files:** `backend/app/routes/followup_routes.py`, `backend/app/pdf_reports.py`, `frontend/followup.html`
+
+| Method | Endpoint | What it does |
+|---|---|---|
+| GET | `/api/decisions/<id>/followup-log?scope=all\|tasks\|reviews` | The log as JSON |
+| GET | `/api/decisions/<id>/followup-log.pdf?scope=...` | The log as a PDF download |
+
+### Automated Tests (Modules 2–4)
+
+```bash
+cd backend
+python -m unittest tests/test_sifat_modules.py
+```
+
+Uses an in-memory fake MongoDB (mongomock). Email is replaced with a fake, so no API key or internet is needed.
+
+---
+
 ## Module 1, Feature 3 — Decision Graph View
 
 ---
