@@ -446,6 +446,9 @@
             <div id="owner-box" hidden>
                 <p class="section-title">Approvers, in the order they will review</p>
                 <ul class="check-list" id="approver-list"></ul>
+                <!-- Nusrat Module 2 extra: readiness gate (the server checks the same rules on submit) -->
+                <p class="section-title">Ready to submit?</p>
+                <ul class="check-list" id="ready-list"></ul>
                 <div class="row-btns">
                     <button class="btn blue" type="button" id="save-approvers"><i class="ti ti-users"
                             aria-hidden="true"></i> Save approvers</button>
@@ -456,6 +459,11 @@
 
             <!-- Approver: review -->
             <div id="review-box" hidden>
+                <!-- Nusrat Module 3 extra: approve with eyes open -->
+                <div id="ack-box" hidden>
+                    <p class="section-title">Tick each High-severity risk to confirm you read it (needed to approve)</p>
+                    <ul class="check-list" id="ack-list"></ul>
+                </div>
                 <div class="field">
                     <label for="comment">Comment (needed to reject or request changes)</label>
                     <textarea id="comment" maxlength="2000" placeholder="What should change, or why?"></textarea>
@@ -599,6 +607,25 @@
                 $('purpose').value = decision.purpose;
             }
             $('comment').value = '';
+            if (isOwner && editable) showReadiness();
+            $('ack-box').hidden = !(myTurn && decision.high_risks.length);
+            $('ack-list').innerHTML = decision ? decision.high_risks.map((r) =>
+                `<li><label><input type="checkbox" value="${esc(r)}"> ${esc(r)}</label></li>`).join('') : '';
+        }
+
+        // Nusrat Module 2 extra: show the proposer what is still missing before they can submit
+        async function showReadiness() {
+            const { ok, body } = await api(`/decisions/${decision._id}/readiness`);
+            if (!ok) { $('ready-list').innerHTML = `<li class="empty">${esc(body.error || 'Could not check readiness')}</li>`; return; }
+            const row = (good, text) => `<li><label style="cursor:default; color:${good ? 'var(--ok)' : 'var(--err)'}">
+        <i class="ti ti-${good ? 'circle-check' : 'circle-x'}" aria-hidden="true"></i> ${esc(text)}</label></li>`;
+            $('ready-list').innerHTML =
+                row(body.relevant_evidence > 0, `Relevant evidence: ${body.relevant_evidence}`) +
+                row(body.risk_notes > 0, `Saved risk notes: ${body.risk_notes}`) +
+                row(body.approvers_assigned >= body.approvers_required,
+                    `Approvers: ${body.approvers_assigned} of at least ${body.approvers_required}` +
+                    (body.approvers_required > 1 ? ' (critical or High risk, so a second approver is needed)' : ''));
+            $('submit-btn').disabled = !body.ready;
         }
         // Eshika Module 3: every sign-off, oldest first. The server writes these; nobody can edit them.
         async function showSignoffs() {
@@ -607,10 +634,15 @@
             if (!decision) { $('log-hint').textContent = 'Choose a decision to see every sign-off.'; return; }
             const { ok, body } = await api(`/decisions/${decision._id}/signoffs`);
             if (!ok) { $('log-hint').textContent = body.error || 'Could not load the sign-off log'; return; }
-            $('log-hint').textContent = body.count ? `${body.count} sign-off record(s), oldest first.` : 'No one has signed off on this decision yet.';
+            $('log-hint').innerHTML = (body.count ? `${body.count} sign-off record(s), oldest first.` : 'No one has signed off on this decision yet.') +
+                (body.evidence_changed_after_approval ? ` <span class="badge" style="--c:var(--err)"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Evidence changed after approval</span>` : '');
+            const CHANGE = { file_changed: 'file changed', removed: 'removed', added: 'added later' };
             list.innerHTML = body.signoffs.map((s) => `<li class="item">
       <div class="head"><span class="title">${esc(s.approver_name)}</span>${badge(s.action)}</div>
       ${s.comment ? `<p class="desc">"${esc(s.comment)}"</p>` : ''}
+      ${s.acknowledged_risks.length ? `<p class="desc"><i class="ti ti-eye-check" aria-hidden="true"></i> Acknowledged High risks: ${s.acknowledged_risks.map(esc).join('; ')}</p>` : ''}
+      ${s.snapshot ? `<p class="desc"><i class="ti ti-camera" aria-hidden="true"></i> Snapshot: ${s.snapshot.evidence.length} evidence file(s), ${s.snapshot.risk_notes.length} risk note(s)</p>` : ''}
+      ${(s.evidence_changes || []).map((c) => `<span class="badge" style="--c:var(--err)">${esc(c.title)}: ${esc(CHANGE[c.change] || c.change)}</span>`).join(' ')}
       <div class="meta">${esc(new Date(s.signed_at).toLocaleString())} · round ${esc(s.round)}, step ${esc(s.step)}</div>
     </li>`).join('');
         }
@@ -667,7 +699,10 @@
             if (!btn) return;
             const text = { approve: 'Approved.', reject: 'Rejected.', request_changes: 'Changes requested.' }[btn.dataset.action];
             done(await api(`/decisions/${decision._id}/review`, {
-                method: 'POST', body: JSON.stringify({ action: btn.dataset.action, comment: $('comment').value }),
+                method: 'POST', body: JSON.stringify({
+                    action: btn.dataset.action, comment: $('comment').value,
+                    acknowledged_risks: [...$('ack-list').querySelectorAll('input:checked')].map((b) => b.value),
+                }),
             }), text);
         });
 

@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from unittest import mock
 
 import mongomock
+from bson import ObjectId
 from werkzeug.security import generate_password_hash
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27,6 +28,18 @@ DECISION = {'title': 'Open a Dhaka office', 'description': 'Rent a small office 
             'purpose': 'Be closer to our biggest clients', 'proposed_by': 'Pia',
             'decision_date': '2026-12-20', 'importance': 'high'}
 NEXT_WEEK = (date.today() + timedelta(days=7)).isoformat()
+
+
+def make_ready(db, decision_id):
+    """Eshika Module 2 extra: the readiness gate needs one relevant evidence file and saved risk notes."""
+    oid = ObjectId(decision_id)
+    if db.evidence.find_one({'decision_id': oid}):  # the test uploaded its own file: count it as relevant
+        db.evidence.update_many({'decision_id': oid}, {'$set': {'relevance': {'status': 'relevant'}}})
+    else:
+        db.evidence.insert_one({'decision_id': oid, 'title': 'Office quote', 'relevance': {'status': 'relevant'},
+                                'created_at': datetime.now(timezone.utc)})
+    db.decisions.update_one({'_id': oid}, {'$set': {
+        'risk_notes': [{'text': 'Rent may go up next year', 'severity': 'low', 'source': 'manual'}]}})
 
 
 class Module3Test(unittest.TestCase):
@@ -58,6 +71,7 @@ class Module3Test(unittest.TestCase):
     def submit(self, did, approvers=('Ali', 'Bina')):
         self.login('Pia')
         self.client.put(f'/api/decisions/{did}/approvers', json={'approver_ids': [self.ids[a] for a in approvers]})
+        make_ready(self.db, did)
         res = self.client.post(f'/api/decisions/{did}/submit')
         self.assertEqual(res.status_code, 200, res.get_json())
 

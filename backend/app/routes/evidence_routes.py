@@ -15,14 +15,15 @@ import re
 import uuid
 from datetime import datetime, timezone
 
-from flask import Blueprint, current_app, jsonify, request, send_from_directory
+from flask import Blueprint, current_app, g, jsonify, request, send_from_directory
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from werkzeug.utils import secure_filename
 
 from .. import activity, evidence_ai
+from ..auth import roles_required
 from ..db import get_db
-from .evidence_link_routes import create_link
+from .evidence_link_routes import can_manage, create_link
 from .graph_routes import parse_object_id, serialize_doc
 
 evidence_bp = Blueprint('evidence', __name__, url_prefix='/api')
@@ -130,6 +131,7 @@ def run_ai_reading(db, evidence, path, file_text, decision):
 
 
 @evidence_bp.route('/decisions/<decision_id>/evidence', methods=['POST'])
+@roles_required('proposer', 'admin')  # Eshika: backend permission check
 def upload_evidence(decision_id):
     oid, err = parse_object_id(decision_id)
     if err:
@@ -138,6 +140,8 @@ def upload_evidence(decision_id):
     decision = db.decisions.find_one({'_id': oid})
     if decision is None:
         return jsonify({'error': 'Decision not found'}), 404
+    if not can_manage(decision, g.user):
+        return jsonify({'error': 'Only the proposer who created this decision can add evidence to it'}), 403
 
     file = request.files.get('file')
     if file is None or file.filename == '':
@@ -256,6 +260,7 @@ def retry_ai_reading(evidence_id):
 
 
 @evidence_bp.route('/evidence/<evidence_id>', methods=['DELETE'])
+@roles_required('proposer', 'admin')  # Eshika: backend permission check
 def delete_evidence(evidence_id):
     oid, err = parse_object_id(evidence_id)
     if err:
@@ -264,6 +269,8 @@ def delete_evidence(evidence_id):
     evidence = db.evidence.find_one({'_id': oid})
     if evidence is None:
         return jsonify({'error': 'Evidence not found'}), 404
+    if not can_manage(db.decisions.find_one({'_id': evidence.get('decision_id')}) or {}, g.user):
+        return jsonify({'error': 'Only the proposer who created this decision can delete its evidence'}), 403
     # Feature 12: a file that also supports other decisions must be unlinked from them first.
     others = db.evidence_links.distinct('decision_id', {'evidence_id': oid, 'status': 'active'})
     if any(d != evidence.get('decision_id') for d in others):

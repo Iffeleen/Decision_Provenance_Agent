@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
+from ..auth import roles_required
 from ..db import get_db
 from ..risk_ai import SEVERITIES, RiskSuggestionError, suggest_risks
 from .graph_routes import parse_object_id
@@ -53,10 +54,19 @@ def get_risk_notes(decision_id):
 
 
 @risk_notes_bp.route('/decisions/<decision_id>/risk-notes', methods=['PUT'])
+@roles_required('proposer', 'admin')  # Eshika: backend permission check
 def save_risk_notes(decision_id):
     oid, err = parse_object_id(decision_id)
     if err:
         return err
+    decision = get_db().decisions.find_one({'_id': oid}, {'created_by': 1, 'status': 1})
+    if decision is None:
+        return jsonify({'error': 'Decision not found'}), 404
+    if g.user['role'] != 'admin' and decision.get('created_by') != g.user['_id']:
+        return jsonify({'error': 'Only the proposer who created this decision can change its risk notes'}), 403
+    # Approvers sign off on these notes, so they are locked while under review or after the final decision.
+    if decision.get('status', 'draft') not in ('draft', 'changes_requested'):
+        return jsonify({'error': f"Risk notes cannot change while the decision is {decision.get('status')}"}), 409
 
     data = request.get_json(silent=True)
     notes = data.get('risk_notes') if isinstance(data, dict) else None
