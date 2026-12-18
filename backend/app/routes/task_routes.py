@@ -160,9 +160,24 @@ def update_task(task_id):
 
     changes['updated_at'] = datetime.now(timezone.utc)
     db = get_db()
+    before = db.tasks.find_one({'_id': oid})
     result = db.tasks.update_one({'_id': oid}, {'$set': changes})
     if result.matched_count == 0:
         return jsonify({'error': 'Task not found'}), 404
+
+    shown = {}
+    for field, value in changes.items():
+        old = before.get(field)
+        if field == 'deadline':
+            old = old.date().isoformat() if old else None
+            value = value.date().isoformat()
+        if field != 'updated_at' and old != value:
+            shown[field] = {'from': str(old or ''), 'to': str(value)}
+    if shown and before.get('decision_id'):
+        activity.log_activity(db, before['decision_id'], activity.TASK_UPDATED,
+                              f"Task updated: {changes.get('title') or before.get('title', '')} ({', '.join(shown)})",
+                              {'ref_id': task_id, 'title': changes.get('title') or before.get('title'),
+                               'changes': shown})
     return jsonify(task_to_json(db.tasks.find_one({'_id': oid}))), 200
 
 
@@ -171,7 +186,13 @@ def delete_task(task_id):
     oid, error = parse_object_id(task_id)
     if error:
         return error
-    result = get_db().tasks.delete_one({'_id': oid})
+    db = get_db()
+    before = db.tasks.find_one({'_id': oid})
+    result = db.tasks.delete_one({'_id': oid})
     if result.deleted_count == 0:
         return jsonify({'error': 'Task not found'}), 404
+    if before.get('decision_id'):
+        activity.log_activity(db, before['decision_id'], activity.TASK_DELETED,
+                              f"Task deleted: {before.get('title', '')}",
+                              {'ref_id': task_id, 'title': before.get('title'), 'status': before.get('status')})
     return jsonify({'message': 'Task deleted', '_id': task_id}), 200

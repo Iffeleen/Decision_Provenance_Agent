@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+        // Not logged in? Go to the login page first.
+        if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+    </script>
+    <title>Alerts — Decision Provenance Agent</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+    <style>
+        [hidden] {
+            display: none !important;
+        }
+
+        :root {
+            --bg: #e4e8ee;
+            --shadow-dark: #c3c9d2;
+            --shadow-light: #ffffff;
+            --text: #2b3546;
+            --muted: #566173;
+            --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
+            --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
+            --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
+            --ok: #246e42;
+            --warn: #8a5d06;
+            --err: #a62d39;
+            --tab-1: #2a7a52;
+            --tab-2: #6a3d8f;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--tab-2);
+            outline-offset: 3px;
+        }
+
+        header {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 28px 24px 8px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        header h1 {
+            font-size: 22px;
+            font-weight: 600;
+            margin: 0;
+            flex: 1;
+        }
+
+        .back {
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 12px;
+            box-shadow: var(--raised-sm);
+            color: var(--muted);
+        }
+
+        .picker {
+            max-width: 1180px;
+            margin: 16px auto 0;
+            padding: 0 24px;
+        }
+
+        .picker-inner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            padding: 16px 20px;
+            border-radius: 18px;
+            box-shadow: var(--raised);
+        }
+
+        .picker label {
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .picker select {
+            flex: 1;
+            min-width: 220px;
+        }
+
+        main {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 24px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            position: relative;
+            border-radius: 20px;
+            box-shadow: var(--raised);
+            padding: 24px 76px 24px 24px;
+        }
+
+        .tab {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 52px;
+            border-radius: 0 20px 20px 0;
+            display: flex;
+            justify-content: center;
+            padding-top: 16px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 4px;
+        }
+
+        .card-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            box-shadow: var(--raised-sm);
+            font-size: 22px;
+        }
+
+        .card h2 {
+            font-size: 17px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .card .hint {
+            color: var(--muted);
+            margin: 0 0 18px;
+            font-size: 14px;
+        }
+
+        .field {
+            margin-bottom: 14px;
+        }
+
+        .field>label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        input[type=text],
+        input[type=date],
+        textarea,
+        select {
+            width: 100%;
+            border: none;
+            border-radius: 12px;
+            padding: 11px 14px;
+            background: var(--bg);
+            box-shadow: var(--inset);
+            color: var(--text);
+            font: inherit;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 76px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 14px;
+            padding: 11px 20px;
+            background: var(--bg);
+            box-shadow: var(--raised-sm);
+            color: var(--tab-1);
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:active {
+            box-shadow: var(--inset);
+        }
+
+        .btn:disabled {
+            opacity: .5;
+            cursor: not-allowed;
+        }
+
+        .msg {
+            margin-top: 12px;
+            font-size: 14px;
+            min-height: 20px;
+        }
+
+        .msg.ok {
+            color: var(--ok);
+        }
+
+        .msg.err {
+            color: var(--err);
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--c);
+            box-shadow: var(--inset);
+        }
+
+        .list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 12px;
+        }
+
+        .item {
+            padding: 12px 14px;
+            border-radius: 14px;
+            box-shadow: var(--raised-sm);
+        }
+
+        .item .title {
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .item .desc {
+            color: var(--muted);
+            font-size: 14px;
+            margin: 4px 0 0;
+            overflow-wrap: anywhere;
+        }
+
+        .item .meta {
+            font-size: 13px;
+            color: var(--muted);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-top: 8px;
+        }
+
+        .empty {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            margin-left: auto;
+        }
+
+        .btn.small {
+            padding: 6px 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .btn.small.danger {
+            color: var(--err);
+        }
+
+        .btn.plain {
+            color: var(--muted);
+        }
+
+        /* ---- shared with Task Management ---- */
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        @media (max-width: 520px) {
+            .row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .chip {
+            border: none;
+            border-radius: 999px;
+            padding: 6px 12px;
+            background: var(--bg);
+            box-shadow: var(--raised-sm);
+            color: var(--muted);
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .chip[aria-pressed=true] {
+            box-shadow: var(--inset);
+            color: var(--tab-2);
+        }
+
+        .status-select {
+            width: auto;
+            padding: 5px 10px;
+            font-size: 13px;
+            border-radius: 10px;
+        }
+
+        .history {
+            margin-top: 8px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .history summary {
+            cursor: pointer;
+        }
+
+        .history ol {
+            margin: 6px 0 0;
+            padding-left: 20px;
+        }
+
+        /* ---- Alerts ---- */
+
+        .wide {
+            grid-column: 1 / -1;
+        }
+
+        .stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat {
+            flex: 1;
+            min-width: 110px;
+            padding: 10px 14px;
+            border-radius: 14px;
+            box-shadow: var(--inset);
+        }
+
+        .stat b {
+            display: block;
+            font-size: 22px;
+            color: var(--c, var(--text));
+        }
+
+        .stat span {
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .toolbar .filters {
+            margin: 0;
+            flex: 1;
+        }
+
+        main.single {
+            grid-template-columns: 2fr 1fr;
+        }
+
+        @media (max-width: 900px) {
+            main.single {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .item.unread {
+            border-left: 4px solid var(--c, var(--tab-2));
+        }
+
+        .item .title a {
+            color: inherit;
+        }
+
+        dl.status {
+            margin: 0 0 16px;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 6px 12px;
+            font-size: 14px;
+        }
+
+        dl.status dt {
+            color: var(--muted);
+        }
+
+        dl.status dd {
+            margin: 0;
+            font-weight: 600;
+        }
+
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>Deadline &amp; stakeholder alerts</h1>
+        <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
+    </header>
+
+    <main class="single">
+        <!-- 1. My notifications -->
+        <section class="card" aria-labelledby="list-title">
+            <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-bell" aria-hidden="true"></i></div>
+                <h2 id="list-title">Your notifications</h2>
+            </div>
+            <p class="hint" id="list-hint">Loading…</p>
+            <div class="toolbar">
+                <div class="filters" id="filters"></div>
+                <button class="btn small" type="button" id="read-all"><i class="ti ti-checks" aria-hidden="true"></i> Mark all read</button>
+            </div>
+            <ul class="list" id="notes"></ul>
+        </section>
+
+        <!-- 2. The deadline checker -->
+        <section class="card" aria-labelledby="check-title">
+            <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
+            <div class="card-head">
+                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-clock-search" aria-hidden="true"></i></div>
+                <h2 id="check-title">Deadline checker</h2>
+            </div>
+            <p class="hint">The system checks task deadlines and review dates by itself. You can also run it now.</p>
+            <dl class="status" id="status"></dl>
+            <button class="btn" type="button" id="run-btn" style="color: var(--tab-2)"><i class="ti ti-refresh" aria-hidden="true"></i> Check now</button>
+            <div class="msg" id="run-msg" role="status"></div>
+        </section>
+    </main>
+
+    <script>
+        const API = '/api';  // same server that serves this page
+        const $ = (id) => document.getElementById(id);
+
+        // Stops user text from being run as HTML
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (c) =>
+                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        async function api(path, options) {
+            try {
+                const res = await fetch(API + path, options);
+                const body = await res.json().catch(() => ({}));
+                return { ok: res.ok, body };
+            } catch {
+                return { ok: false, body: { error: 'Cannot reach the server. Is it running?' } };
+            }
+        }
+
+        // MongoDB gives times in UTC; show them in the user's local time
+        function localTime(iso) {
+            const hasZone = /Z$|[+-]\d\d:\d\d$/.test(iso);
+            return new Date(hasZone ? iso : iso + 'Z').toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+        }
+
+        function sendJson(method, body) {
+            return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+        }
+
+        function setMsg(id, text, ok) {
+            $(id).textContent = text;
+            $(id).className = 'msg ' + (ok ? 'ok' : 'err');
+        }
+
+        const LEVELS = {
+            overdue: ['Overdue', 'var(--err)', 'ti-alarm'],
+            due_today: ['Due today', 'var(--warn)', 'ti-clock'],
+            due_soon: ['Due soon', 'var(--tab-2)', 'ti-calendar'],
+        };
+        const KINDS = {
+            task_deadline: ['Task deadline', 'ti-checklist', '/tasks'],
+            assumption_review: ['Assumption review', 'ti-bulb', '/review'],
+            risk_review: ['Risk review', 'ti-alert-triangle', '/review'],
+        };
+        const EMAIL = { sent: 'Emailed', failed: 'Email failed', pending: 'Email pending' };
+        let unreadOnly = false;
+
+        async function loadNotes() {
+            const { ok, body } = await api('/notifications' + (unreadOnly ? '?unread=1' : ''));
+            if (!ok) { $('list-hint').textContent = body.error || 'Could not load notifications'; return; }
+            $('list-hint').textContent = body.notifications.length
+                ? `${body.unread} unread. Unread first, then newest.`
+                : (unreadOnly ? 'No unread notifications.' : 'No notifications. Nothing is due soon.');
+            $('filters').innerHTML = [[false, 'All'], [true, `Unread (${body.unread})`]].map(([v, label]) =>
+                `<button class="chip" type="button" data-unread="${v}" aria-pressed="${v === unreadOnly}">${label}</button>`).join('');
+            $('read-all').disabled = body.unread === 0;
+            $('notes').innerHTML = body.notifications.map((n) => {
+                const [levelLabel, color, icon] = LEVELS[n.level] || [n.level, 'var(--muted)', 'ti-bell'];
+                const [kindLabel, kindIcon, page] = KINDS[n.kind] || [n.kind, 'ti-bell', '/'];
+                const email = EMAIL[n.email?.status];
+                return `<li class="item ${n.read ? '' : 'unread'}" style="--c:${color}">
+      <div class="title"><i class="ti ${kindIcon}" aria-hidden="true"></i> <a href="${page}?decision=${esc(n.decision_id)}">${esc(n.item_title)}</a></div>
+      <p class="desc">${esc(n.message)}</p>
+      <div class="meta">
+        <span class="badge" style="--c:${color}"><i class="ti ${icon}" aria-hidden="true"></i>${levelLabel}</span>
+        <span>${kindLabel}</span>
+        <span><i class="ti ti-target-arrow" aria-hidden="true"></i> ${esc(n.decision_title)}</span>
+        <span><i class="ti ti-calendar" aria-hidden="true"></i> ${esc((n.due_date || '').slice(0, 10))}</span>
+        ${email ? `<span><i class="ti ti-mail" aria-hidden="true"></i> ${email}</span>` : ''}
+        <span class="actions">${n.read ? '<span>Read</span>' : `<button class="btn small" type="button" data-read="${esc(n._id)}"><i class="ti ti-check" aria-hidden="true"></i> Mark read</button>`}</span>
+      </div>
+    </li>`;
+            }).join('');
+        }
+
+        async function loadStatus() {
+            const { ok, body } = await api('/alerts/status');
+            if (!ok) return;
+            const rows = [
+                ['Last check', body.last_check ? localTime(body.last_check) : 'Not yet'],
+                ['Alerts start', `${body.days_ahead} day(s) before the date`],
+                ['Automatic checks', body.scheduler_on ? 'On (background job)' : `When someone opens alerts (every ${body.recheck_minutes} min at most)`],
+                ['Email alerts', body.emails_on ? 'On' : 'Off'],
+            ];
+            $('status').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+        }
+
+        $('filters').addEventListener('click', (e) => {
+            const chip = e.target.closest('[data-unread]');
+            if (!chip) return;
+            unreadOnly = chip.dataset.unread === 'true';
+            loadNotes();
+        });
+
+        $('notes').addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-read]');
+            if (!btn) return;
+            await api(`/notifications/${btn.dataset.read}/read`, { method: 'PATCH' });
+            loadNotes();
+        });
+
+        $('read-all').addEventListener('click', async () => {
+            await api('/notifications/read-all', { method: 'POST' });
+            loadNotes();
+        });
+
+        $('run-btn').addEventListener('click', async () => {
+            $('run-btn').disabled = true;
+            const { ok, body } = await api('/alerts/run', { method: 'POST' });
+            $('run-btn').disabled = false;
+            if (!ok) { setMsg('run-msg', body.error || 'Could not run the check', false); return; }
+            let text = `Check done: ${body.created} new alert(s).`;
+            if (body.emailed || body.email_failed) text += ` ${body.emailed} email(s) sent, ${body.email_failed} failed.`;
+            setMsg('run-msg', text, true);
+            loadNotes();
+            loadStatus();
+        });
+
+        loadNotes().then(loadStatus);
+    </script>
+</body>
+
+</html>

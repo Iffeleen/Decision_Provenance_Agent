@@ -40,6 +40,14 @@ TASK_STATUS_CHANGED = 'task_status_changed'
 RISK_ASSESSED = 'risk_assessed'
 TRANSCRIPT_ADDED = 'transcript_added'
 
+# Sifat: task follow-up, decision review and assumption monitoring
+TASK_UPDATED = 'task_updated'
+TASK_DELETED = 'task_deleted'
+RISK_CREATED = 'risk_created'
+RISK_UPDATED = 'risk_updated'
+RISK_DELETED = 'risk_deleted'
+REVIEW_RECORDED = 'review_recorded'
+
 SUBMIT_TYPES = (SUBMITTED, RESUBMITTED)
 REVIEW_TYPES = (APPROVED, REJECTED, CHANGES_REQUESTED)
 
