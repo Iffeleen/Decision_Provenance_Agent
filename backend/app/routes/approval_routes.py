@@ -20,7 +20,6 @@ from .. import activity
 from ..auth import login_required, roles_required
 from ..db import get_db
 from .decision_routes import TEXT_FIELDS, clean_text
-from .evidence_link_routes import backfill_legacy
 from .evidence_routes import UPLOAD_FOLDER, file_sha256
 from .graph_routes import parse_object_id, serialize_doc
 
@@ -85,10 +84,8 @@ def approvers_required(decision):
 
 
 def linked_evidence(db, decision):
-    """Evidence actively linked to this decision (Ifreet's evidence_links), oldest first."""
-    backfill_legacy(db, list(db.evidence.find({'decision_id': decision['_id']}, {'decision_id': 1, 'created_at': 1})))
-    ids = db.evidence_links.distinct('evidence_id', {'decision_id': decision['_id'], 'status': 'active'})
-    return list(db.evidence.find({'_id': {'$in': ids}}).sort('created_at', 1))
+    """Evidence uploaded to this decision, oldest first."""
+    return list(db.evidence.find({'decision_id': decision['_id']}).sort('created_at', 1))
 
 
 def readiness(db, decision):

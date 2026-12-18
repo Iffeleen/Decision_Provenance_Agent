@@ -58,14 +58,13 @@ def create_app():
     from .routes.provenance_routes import provenance_bp
     app.register_blueprint(provenance_bp)
 
-    # Ifreet: evidence -> decision linking
-    from .routes.evidence_link_routes import evidence_link_bp
-    app.register_blueprint(evidence_link_bp)
-
     # Ifreet: meeting transcripts (audio with Whisper, or written)
     from .routes.meeting_routes import meeting_bp
     app.register_blueprint(meeting_bp)
 
+    # Ifreet: evidence-grounded AI risk notes and pre-mortem
+    from .routes.risk_analysis_routes import risk_analysis_bp
+    app.register_blueprint(risk_analysis_bp)
     # Sifat: decision review, alerts, follow-up activity log
     from .routes.review_routes import review_bp
     from .routes.alert_routes import alert_bp

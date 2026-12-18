@@ -5,9 +5,8 @@ Builds on what the team already has instead of adding parallel systems:
   - each transcript is a document in Pritam's `meetings` collection, so the Why page,
     search and the timeline show it with no changes on their side; `transcript` always
     holds the best current text (the reviewed text once someone has corrected it)
-  - the original recording or document is an evidence record, linked to the decision
-    through Feature 12's `evidence_links`, and served by the existing protected
-    /api/evidence/<id>/file route
+  - the original recording or document is an evidence record of the decision, served
+    by the existing protected /api/evidence/<id>/file route
   - corrections go to `meeting_transcript_revisions`; `original_transcript` is never changed
 
 Transcription runs in a background thread. Its state is saved on the meeting, so the
@@ -27,7 +26,6 @@ from .. import activity, evidence_ai, transcription
 from ..auth import login_required
 from ..db import get_db
 from . import evidence_routes
-from .evidence_link_routes import create_link
 from .graph_routes import parse_object_id
 from .provenance_routes import MAX_TRANSCRIPT, iso
 
@@ -114,7 +112,7 @@ def meeting_fields(form):
 
 
 def create_meeting(db, decision, fields, source_type, file_info, text, extraction):
-    """One evidence record for the original file, one meeting, and the evidence link."""
+    """One evidence record for the original file, and one meeting."""
     ensure_indexes(db)
     actor_id, actor_name = activity.actor_fields()
     created = now()
@@ -126,6 +124,7 @@ def create_meeting(db, decision, fields, source_type, file_info, text, extractio
         'original_filename': original_name, 'stored_filename': stored_name, 'file_size': size,
         'relevance': evidence_routes.check_relevance(text, decision),
         'uploaded_by': actor_id, 'uploaded_by_name': actor_name, 'created_at': created,
+        **(evidence_routes.fingerprint_fields(file_info[1]) if file_info else {}),  # tamper-proof original
     }
     db.evidence.insert_one(evidence)
     source = {'audio': f'Audio recording: {original_name} (transcribed by Whisper)',
@@ -147,7 +146,6 @@ def create_meeting(db, decision, fields, source_type, file_info, text, extractio
         meeting['consent_at'] = created  # the uploader confirmed the audio may be sent to OpenAI
     db.meetings.insert_one(meeting)
     db.evidence.update_one({'_id': evidence['_id']}, {'$set': {'meeting_id': meeting['_id']}})
-    create_link(db, decision['_id'], evidence['_id'], 'upload', (actor_id, actor_name))
     activity.log_activity(db, decision['_id'], activity.TRANSCRIPT_ADDED, f"Meeting transcript added: {fields['title']}",
                           {'ref_id': str(meeting['_id']), 'title': fields['title'], 'source': source})
     return meeting
@@ -394,13 +392,12 @@ def get_meeting(meeting_id):
 @meeting_bp.route('/decisions/<decision_id>/transcripts', methods=['GET'])
 @login_required
 def decision_transcripts(decision_id):
-    """Transcripts of this decision, including ones linked to it from other decisions."""
+    """Transcripts of this decision."""
     decision, err = load_decision(decision_id)
     if err:
         return err
     db = get_db()
-    linked = db.evidence_links.distinct('evidence_id', {'decision_id': decision['_id'], 'status': 'active'})
-    docs = db.meetings.find({'$or': [{'decision_id': decision['_id']}, {'evidence_id': {'$in': linked}}]},
+    docs = db.meetings.find({'decision_id': decision['_id']},
                             {'transcript': 0, 'original_transcript': 0, 'reviewed_transcript': 0, 'segments': 0})
     items = sorted((meeting_json(m) for m in docs), key=lambda m: m['created_at'] or '', reverse=True)
     return jsonify({'decision_id': str(decision['_id']), 'count': len(items), 'transcripts': items}), 200
