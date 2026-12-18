@@ -1,5 +1,5 @@
 """
-Ifreet — Feature 2: Evidence Attachments and Feature 12: Evidence -> Decision linking.
+Ifreet — Feature 2: Evidence Attachments.
 
 Files are saved in backend/uploads/ under a random name; MongoDB stores the
 details plus `decision_id`, which is the link the graph view follows.
@@ -8,8 +8,14 @@ so uploaded files appear as evidence nodes in the graph.
 
 Images and scanned PDFs are also read by AI after upload (see evidence_ai.py);
 the result is saved on the evidence as the optional `ai_reading` field.
+
+Tamper-proof evidence: every new file gets `original_sha256` at upload, before any
+other processing. It is written once and never changed; verification recalculates the
+stored file's fingerprint and compares (integrity_status, last_verified_at). PDFs also
+get Key Facts (see key_facts.py), tied to the fingerprint they were read from.
 """
 import hashlib
+import hmac
 import os
 import re
 import uuid
@@ -20,10 +26,9 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from werkzeug.utils import secure_filename
 
-from .. import activity, evidence_ai
+from .. import activity, evidence_ai, key_facts
 from ..auth import roles_required
 from ..db import get_db
-from .evidence_link_routes import can_manage, create_link
 from .graph_routes import parse_object_id, serialize_doc
 
 evidence_bp = Blueprint('evidence', __name__, url_prefix='/api')
@@ -37,6 +42,7 @@ RELEVANCE_THRESHOLD = 0.3
 # First bytes every real file of that type starts with (txt and csv are checked as plain text)
 SIGNATURES = {'png': b'\x89PNG\r\n\x1a\n', 'jpg': b'\xff\xd8\xff', 'jpeg': b'\xff\xd8\xff', 'xlsx': b'PK\x03\x04'}
 MAX_EVIDENCE_BYTES = 10 * 1024 * 1024  # own limit, since Flask's limit is sized for meeting recordings
+EVIDENCE_INTEGRITY_CHECKED = 'evidence_integrity_checked'  # activity log type (timeline default icon)
 READING_FAILED = 'AI could not read this file right now. The file is saved, so you can try again.'
 
 
@@ -130,6 +136,91 @@ def run_ai_reading(db, evidence, path, file_text, decision):
     return reading
 
 
+def can_manage(decision, user):
+    """The proposer who created the decision, or an admin (Eshika's permission rule)."""
+    return user['role'] == 'admin' or (user['role'] == 'proposer' and decision.get('created_by') == user['_id'])
+
+
+def fingerprint_fields(path):
+    """Fingerprint of a just-saved upload: the original, plus a first 'verified' check."""
+    now = datetime.now(timezone.utc)
+    sha256 = file_sha256(path)
+    return {'original_sha256': sha256, 'integrity_status': 'verified', 'last_verified_at': now,
+            'last_seen_sha256': sha256}
+
+
+def verify_integrity(db, evidence):
+    """Recalculate the stored file's SHA-256 and compare it with the original.
+    Saves the result (never touching original_sha256) and returns it."""
+    now = datetime.now(timezone.utc)
+    original = evidence.get('original_sha256')
+    path = os.path.join(UPLOAD_FOLDER, evidence.get('stored_filename') or '')
+    current = None
+    if not original:
+        status = 'unverified'   # uploaded before fingerprinting: there is nothing trustworthy to compare with
+    elif not evidence.get('stored_filename') or not os.path.isfile(path):
+        status = 'failed'
+    else:
+        try:
+            current = file_sha256(path)
+            status = 'verified' if hmac.compare_digest(current, original) else 'changed'
+        except OSError:
+            status = 'failed'
+    changes = {'integrity_status': status, 'last_verified_at': now, 'last_seen_sha256': current}
+    if status == 'changed' and evidence.get('extraction_status') in ('done', 'no_facts'):
+        changes['extraction_status'] = 'outdated'  # facts came from the original file, not this one
+    db.evidence.update_one({'_id': evidence['_id']}, {'$set': changes})
+    evidence.update(changes)
+    return changes
+
+
+def integrity_json(evidence):
+    return {'evidence_id': str(evidence['_id']), 'integrity_status': evidence.get('integrity_status') or 'unverified',
+            'last_verified_at': evidence['last_verified_at'].isoformat() if evidence.get('last_verified_at') else None,
+            'original_sha256': evidence.get('original_sha256'), 'current_sha256': evidence.get('last_seen_sha256'),
+            'algorithm': 'SHA-256', 'extraction_status': evidence.get('extraction_status')}
+
+
+def log_integrity(db, evidence, how):
+    activity.log_activity(db, evidence.get('decision_id'), EVIDENCE_INTEGRITY_CHECKED,
+                          f"Integrity check ({how}): {evidence.get('title', '')} — {evidence['integrity_status']}",
+                          {'ref_id': str(evidence['_id']), 'status': evidence['integrity_status'], 'how': how})
+
+
+def pdf_pages(path):
+    return [page.extract_text() or '' for page in PdfReader(path).pages]
+
+
+def run_key_facts(db, evidence, path):
+    """Key Facts for a PDF, saved on the evidence. Never raises: the upload must not fail
+    because of it. A file read before (same fingerprint) is reused, not read again."""
+    if evidence.get('type') != 'pdf':
+        return None
+    now = datetime.now(timezone.utc)
+    try:
+        sha256 = evidence.get('original_sha256') or file_sha256(path)
+        cached = db.evidence.find_one({'extracted_from_sha256': sha256, 'extraction_status': {'$in': ['done', 'no_facts']},
+                                       '_id': {'$ne': evidence['_id']}},
+                                      {'key_facts': 1, 'extraction_status': 1})
+        if cached:
+            facts, status = cached.get('key_facts') or [], cached['extraction_status']
+        else:
+            reading = evidence.get('ai_reading') or {}
+            ai_text = reading.get('text') if reading.get('status') == 'done' else None
+            pages = pdf_pages(path)
+            facts = key_facts.extract(pages, ai_text)
+            has_text = any(p.strip() for p in pages) or bool(ai_text)
+            status = 'done' if facts else ('no_facts' if has_text else 'no_text')
+        changes = {'key_facts': facts, 'extraction_status': status, 'extracted_from_sha256': sha256,
+                   'key_facts_extracted_at': now}
+    except Exception as exc:  # odd PDF structure: record the failure, keep the evidence
+        current_app.logger.warning('Key facts failed for evidence %s: %s', evidence['_id'], type(exc).__name__)
+        changes = {'key_facts': [], 'extraction_status': 'failed', 'key_facts_extracted_at': now}
+    db.evidence.update_one({'_id': evidence['_id']}, {'$set': changes})
+    evidence.update(changes)
+    return changes
+
+
 @evidence_bp.route('/decisions/<decision_id>/evidence', methods=['POST'])
 @roles_required('proposer', 'admin')  # Eshika: backend permission check
 def upload_evidence(decision_id):
@@ -173,6 +264,7 @@ def upload_evidence(decision_id):
         os.remove(path)
         return jsonify({'error': f'File content does not match its .{extension} extension'}), 400
 
+    fingerprint = fingerprint_fields(path)  # from the original bytes, before any reading or AI
     try:
         text = extract_text(path, extension)
     except PdfReadError:
@@ -193,13 +285,14 @@ def upload_evidence(decision_id):
         'uploaded_by': uploader_id,
         'uploaded_by_name': uploader_name,
         'created_at': datetime.now(timezone.utc),
+        **fingerprint,
     }
     db.evidence.insert_one(evidence)
-    create_link(db, oid, evidence['_id'], 'upload', (uploader_id, uploader_name))  # Feature 12: linked to this decision
     activity.log_activity(db, oid, activity.EVIDENCE_UPLOADED, f"Evidence uploaded: {evidence['title']}",
                           {'ref_id': str(evidence['_id']), 'title': evidence['title'], 'filename': original_name,
                            'type': extension})
     run_ai_reading(db, evidence, path, text, decision)
+    run_key_facts(db, evidence, path)  # after AI reading, so a scanned PDF reuses its text
     return jsonify(serialize_doc(evidence)), 201
 
 
@@ -227,8 +320,58 @@ def download_evidence(evidence_id):
         return jsonify({'error': 'Evidence not found'}), 404
     if not evidence.get('stored_filename'):
         return jsonify({'error': 'This evidence has no attached file'}), 404
-    return send_from_directory(UPLOAD_FOLDER, evidence['stored_filename'],
-                               download_name=evidence['original_filename'])
+    integrity = {}
+    # Check before a download; an audio player's follow-up range requests are not re-hashed.
+    if request.headers.get('Range', 'bytes=0-').startswith('bytes=0-'):
+        db = get_db()
+        integrity = verify_integrity(db, evidence)
+        if integrity['integrity_status'] in ('changed', 'failed'):
+            log_integrity(db, evidence, 'download')
+    response = send_from_directory(UPLOAD_FOLDER, evidence['stored_filename'],
+                                   download_name=evidence['original_filename'])
+    if integrity:
+        response.headers['X-Evidence-Integrity'] = integrity['integrity_status']
+    return response
+
+
+@evidence_bp.route('/evidence/<evidence_id>/integrity', methods=['GET'])
+def check_integrity(evidence_id):
+    """Recalculate the file's fingerprint now and compare it with the original.
+    A GET, so auditors (read-only) can verify too; each check is kept in the activity log."""
+    oid, err = parse_object_id(evidence_id)
+    if err:
+        return err
+    db = get_db()
+    evidence = db.evidence.find_one({'_id': oid})
+    if evidence is None:
+        return jsonify({'error': 'Evidence not found'}), 404
+    verify_integrity(db, evidence)
+    log_integrity(db, evidence, 'manual')
+    return jsonify(integrity_json(evidence)), 200
+
+
+@evidence_bp.route('/evidence/<evidence_id>/key-facts', methods=['POST'])
+def extract_key_facts(evidence_id):
+    """Extract Key Facts for a PDF that has none yet (for example, uploaded before this feature)."""
+    oid, err = parse_object_id(evidence_id)
+    if err:
+        return err
+    db = get_db()
+    evidence = db.evidence.find_one({'_id': oid})
+    if evidence is None:
+        return jsonify({'error': 'Evidence not found'}), 404
+    if evidence.get('type') != 'pdf':
+        return jsonify({'error': 'Key Facts are only extracted from PDF files'}), 400
+    if evidence.get('extraction_status') in ('done', 'no_facts'):
+        return jsonify({'key_facts': evidence.get('key_facts') or [], 'extraction_status': evidence['extraction_status']}), 200
+    path = os.path.join(UPLOAD_FOLDER, evidence.get('stored_filename') or '')
+    if not evidence.get('stored_filename') or not os.path.isfile(path):
+        return jsonify({'error': 'The file for this evidence is missing'}), 404
+    if evidence.get('original_sha256') and verify_integrity(db, evidence)['integrity_status'] != 'verified':
+        log_integrity(db, evidence, 'key facts')
+        return jsonify({'error': 'This file has changed since it was uploaded, so its facts cannot be trusted'}), 409
+    run_key_facts(db, evidence, path)
+    return jsonify({'key_facts': evidence['key_facts'], 'extraction_status': evidence['extraction_status']}), 200
 
 
 @evidence_bp.route('/evidence/<evidence_id>/ai-reading', methods=['POST'])
@@ -271,10 +414,6 @@ def delete_evidence(evidence_id):
         return jsonify({'error': 'Evidence not found'}), 404
     if not can_manage(db.decisions.find_one({'_id': evidence.get('decision_id')}) or {}, g.user):
         return jsonify({'error': 'Only the proposer who created this decision can delete its evidence'}), 403
-    # Feature 12: a file that also supports other decisions must be unlinked from them first.
-    others = db.evidence_links.distinct('decision_id', {'evidence_id': oid, 'status': 'active'})
-    if any(d != evidence.get('decision_id') for d in others):
-        return jsonify({'error': 'This file also supports other decisions. Unlink it from them first.'}), 409
     if evidence.get('meeting_id'):  # Feature 3: the source of a transcript is kept for audits
         return jsonify({'error': 'This is the original file of a meeting transcript, so it cannot be deleted'}), 409
 
@@ -283,10 +422,6 @@ def delete_evidence(evidence_id):
         if os.path.exists(path):
             os.remove(path)
     db.evidence.delete_one({'_id': oid})
-    actor_id, actor_name = activity.actor_fields()
-    db.evidence_links.update_many({'evidence_id': oid, 'status': 'active'}, {'$set': {
-        'status': 'unlinked', 'unlinked_by': actor_id, 'unlinked_by_name': actor_name,
-        'unlinked_at': datetime.now(timezone.utc), 'unlink_reason': 'evidence_deleted'}})  # history stays
     if evidence.get('decision_id'):
         activity.log_activity(db, evidence['decision_id'], activity.EVIDENCE_DELETED,
                               f"Evidence deleted: {evidence.get('title', '')}",

@@ -104,12 +104,13 @@
     .reading .note { color: var(--muted); font-size: 12px; }
     .ev-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .ev-actions .btn { padding: 6px 12px; font-size: 13px; border-radius: 10px; text-decoration: none; }
-    .linked-decisions { margin-top: 8px; padding: 10px 12px; border-radius: 12px; box-shadow: var(--inset); font-size: 13px; overflow-wrap: anywhere; }
-    .linked-decisions ul { margin: 4px 0 8px; padding-left: 18px; }
-    .linked-decisions .id { color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
-    .link-panel { margin-top: 14px; padding: 14px; border-radius: 14px; box-shadow: var(--inset); }
-    .link-panel .list { margin-top: 0; }
-    .pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+    .integrity-warn { margin-top: 8px; padding: 8px 12px; border-radius: 12px; box-shadow: var(--inset); color: var(--critical); font-size: 13px; }
+    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+    .facts { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+    .facts th, .facts td { text-align: left; padding: 6px 8px 6px 0; vertical-align: top; border-top: 1px solid var(--shadow-dark); }
+    .facts th { color: var(--muted); font-weight: 600; border-top: none; }
+    .facts th:nth-child(3), .facts td:nth-child(3) { white-space: nowrap; }
+    .facts .src { color: var(--muted); overflow-wrap: anywhere; }
     .reading-fail { margin-top: 6px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
     .risk-result { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
@@ -125,6 +126,22 @@
     .note-row .note-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
     .note-row select { width: auto; padding: 6px 10px; }
     .note-row .field-error { grid-column: 1 / -1; }
+    .ai-section { margin-top: 22px; }
+    .ai-section > h3 { font-size: 15px; margin: 0 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ai-status { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .ai-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; box-shadow: var(--inset); font-size: 13px; }
+    .ai-box.warn { color: var(--medium); }
+    .ai-box ul { margin: 4px 0 0; padding-left: 18px; }
+    .ai-card { padding: 14px 16px; border-radius: 14px; box-shadow: var(--raised-sm); border-left: 4px solid var(--c); font-size: 14px; }
+    .ai-card h4 { margin: 0 0 6px; font-size: 15px; overflow-wrap: anywhere; }
+    .ai-card p { margin: 6px 0; overflow-wrap: anywhere; }
+    .ai-card .k { font-weight: 600; color: var(--muted); font-size: 13px; }
+    .ai-card .meta { margin-bottom: 4px; }
+    .ai-sources { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+    .ai-sources li { overflow-wrap: anywhere; }
+    .ai-sources q { color: var(--muted); }
+    .ai-edit { display: grid; gap: 10px; margin-top: 10px; }
+    .ai-edit .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   </style>
 </head>
 <body>
@@ -200,7 +217,7 @@
       <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
       <div class="card-head">
         <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-paperclip" aria-hidden="true"></i></div>
-        <h2 id="ev-title">Supporting evidence</h2>
+        <h2 id="ev-title">Evidence</h2>
         <span class="badge" style="--c: var(--tab-2)" id="evidence-count" aria-live="polite"></span>
       </div>
       <p class="hint">Attach files that support the chosen decision. PDF and TXT files are checked against the decision's own words. Photos, handwritten pages and scanned PDFs are also read by AI when it is turned on.</p>
@@ -221,25 +238,11 @@
           <label for="ev-desc">Description (optional)</label>
           <textarea id="ev-desc" name="description" maxlength="1000" placeholder="What does this file show?"></textarea>
         </div>
-        <button class="btn primary" type="submit" disabled><i class="ti ti-upload" aria-hidden="true"></i> Attach new evidence</button>
+        <button class="btn primary" type="submit" disabled><i class="ti ti-upload" aria-hidden="true"></i> Upload</button>
         <div class="msg" id="evidence-msg" role="status"></div>
       </form>
 
-      <button class="btn" type="button" id="link-open" aria-expanded="false" aria-controls="link-panel" disabled><i class="ti ti-link" aria-hidden="true"></i> Link existing evidence</button>
       <a class="btn" id="meetings-link" href="/meetings"><i class="ti ti-microphone-2" aria-hidden="true"></i> Meeting transcripts</a>
-      <div class="link-panel" id="link-panel" hidden>
-        <div class="field">
-          <label for="link-search">Search evidence from your decisions</label>
-          <input type="text" id="link-search" maxlength="100" placeholder="File name or title" autocomplete="off">
-        </div>
-        <ul class="list" id="link-results" aria-label="Evidence you can link" aria-live="polite"></ul>
-        <div class="pager">
-          <button class="btn icon" type="button" id="link-prev" aria-label="Previous page"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
-          <span id="link-page"></span>
-          <button class="btn icon" type="button" id="link-next" aria-label="Next page"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
-        </div>
-        <div class="msg" id="link-msg" role="status"></div>
-      </div>
 
       <ul class="list" id="evidence-list" aria-label="Evidence for this decision"></ul>
       <p class="empty" id="evidence-empty">Choose a decision to see its evidence.</p>
@@ -296,8 +299,10 @@
         <div class="card-icon" style="color: var(--tab-4)"><i class="ti ti-alert-octagon" aria-hidden="true"></i></div>
         <h2 id="notes-title">Risk notes</h2>
       </div>
-      <p class="hint">List what could go wrong before approval. Let AI suggest risks, then edit, delete or add your own and save.</p>
+      <p class="hint">List what could go wrong before approval. Let AI suggest risks, then edit, delete or add your own and save. <strong>Generate risk notes</strong> and <strong>Run pre-mortem</strong> read the decision and its evidence and show where each idea comes from; nothing is saved until you accept it.</p>
       <div class="actions">
+        <button class="btn primary" type="button" id="gen-risks" disabled><i class="ti ti-file-search" aria-hidden="true"></i> Generate risk notes</button>
+        <button class="btn primary" type="button" id="run-premortem" disabled><i class="ti ti-history-toggle" aria-hidden="true"></i> Run pre-mortem</button>
         <button class="btn primary" type="button" id="suggest-risks" disabled><i class="ti ti-sparkles" aria-hidden="true"></i> Suggest risks</button>
         <button class="btn" type="button" id="add-risk" disabled><i class="ti ti-plus" aria-hidden="true"></i> Add risk</button>
         <button class="btn" type="button" id="save-risks" disabled><i class="ti ti-device-floppy" aria-hidden="true"></i> Save risk notes</button>
@@ -305,6 +310,9 @@
       <div class="msg" id="risk-notes-msg" role="status"></div>
       <ul class="list" id="risk-notes-list" aria-label="Risk notes"></ul>
       <p class="empty" id="risk-notes-empty">No risk notes yet.</p>
+
+      <section class="ai-section" id="ai-risks" aria-labelledby="ai-risks-title" aria-live="polite" hidden></section>
+      <section class="ai-section" id="ai-premortem" aria-labelledby="ai-premortem-title" aria-live="polite" hidden></section>
     </section>
   </div>
 </main>
@@ -387,7 +395,7 @@ async function loadDecisions(selectId) {
 
 async function selectDecision(id) {
   currentId = id;
-  document.querySelectorAll('#evidence-form button, #risk-form button, #suggest-risks, #add-risk, #save-risks').forEach((b) => (b.disabled = !id));
+  document.querySelectorAll('#evidence-form button, #risk-form button, #suggest-risks, #add-risk, #save-risks, #gen-risks, #run-premortem').forEach((b) => (b.disabled = !id));
   $('risk-output').hidden = true;
   if (!id) {
     $('selected-summary').innerHTML = '';
@@ -481,12 +489,6 @@ function uploadMessage(ev) {
   return 'File uploaded.';
 }
 
-/* Feature 12: the list shows every evidence file linked to this decision, wherever it was uploaded. */
-const TIMING = {
-  before_approval: { label: 'Linked before approval', color: 'var(--low)', icon: 'ti-shield-check' },
-  after_approval: { label: 'Added after approval', color: 'var(--medium)', icon: 'ti-clock-exclamation' },
-};
-
 function formatDate(iso) {
   return iso ? new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'an unknown date';
 }
@@ -495,14 +497,56 @@ function byName(name) {
   return name ? ` by ${esc(name)}` : '';
 }
 
-function renderEvidenceItem(link, canUnlink) {
-  const ev = link.evidence;
-  if (!ev) return '';
-  const here = ev.uploaded_for_decision === currentId;
-  const rel = here && ev.relevance && RELEVANCE[ev.relevance.status];  // relevance was checked against the upload's own decision
+/* Tamper-proof evidence and Key Facts */
+const INTEGRITY = {
+  verified: { label: 'Verified original', color: 'var(--low)', icon: 'ti-shield-check' },
+  changed: { label: 'File changed', color: 'var(--critical)', icon: 'ti-shield-x' },
+  unverified: { label: 'Not verified', color: 'var(--muted)', icon: 'ti-shield' },
+  failed: { label: 'Verification failed', color: 'var(--medium)', icon: 'ti-alert-triangle' },
+};
+const FACT_NOTES = {
+  no_facts: 'No amounts, dates, durations, percentages or payment terms were found in this PDF.',
+  no_text: 'This PDF has no readable text. If it is a scan, turn on AI reading, then extract again.',
+  failed: 'Key facts could not be extracted from this PDF.',
+  outdated: 'These facts were read from the original file. The file has changed since, so they may be wrong.',
+};
+
+function renderIntegrity(ev) {
+  if (!ev.download_url) return '';  // nothing stored to check
+  const status = ev.integrity_status || 'unverified';
+  const warning = status === 'changed'
+    ? '<div class="integrity-warn" role="alert"><strong>Warning:</strong> this is not the file that was originally uploaded. Its fingerprint no longer matches, so treat its content with caution.</div>'
+    : status === 'failed' ? '<div class="integrity-warn" style="color: var(--medium)">The stored file could not be read for checking. It may be missing.</div>' : '';
+  return `${warning}<details class="reading"><summary>Fingerprint</summary>
+    <p>SHA-256 of the original upload: <span class="mono">${esc(ev.original_sha256 || 'not recorded (uploaded before fingerprinting existed)')}</span></p>
+    ${ev.last_seen_sha256 ? `<p>SHA-256 at the last check: <span class="mono">${esc(ev.last_seen_sha256)}</span></p>` : ''}
+    <p class="note">${ev.last_verified_at ? `Last verified ${esc(formatDate(ev.last_verified_at))}.` : 'Not checked yet.'} Verify again to check the file as it is now.</p></details>`;
+}
+
+function renderFacts(ev) {
+  if (ev.type !== 'pdf' || !ev.download_url) return '';
+  const status = ev.extraction_status;
+  const extractBtn = (label) => `<button class="btn icon" type="button" data-facts="${esc(ev._id)}"><i class="ti ti-list-search" aria-hidden="true"></i> ${label}</button>`;
+  if (!status) return `<div class="reading-fail"><span>Key facts have not been extracted yet.</span>${extractBtn('Extract key facts')}</div>`;
+  const facts = ev.key_facts || [];
+  const rows = facts.map((f) => `<tr>
+      <td>${esc(f.label)}</td>
+      <td><strong>${esc(f.value)}</strong>${f.needs_review ? `<br><span class="unsure">Check: ${esc(f.review_reason)}</span>` : ''}</td>
+      <td>${esc(f.page)}${(f.also_on_pages || []).length ? `, ${f.also_on_pages.map(esc).join(', ')}` : ''}</td>
+      <td class="src">“${esc(f.text)}”${f.source === 'ai_reading' ? ' <em>(from the AI reading)</em>' : ''}</td></tr>`).join('');
+  const note = FACT_NOTES[status] ? `<p class="${status === 'outdated' ? 'unsure' : 'note'}">${esc(FACT_NOTES[status])}</p>` : '';
+  return `<details class="reading"><summary>Key facts · ${facts.length}${status === 'outdated' ? ' · out of date' : ''}</summary>${note}
+    ${['failed', 'no_text'].includes(status) ? extractBtn('Try again') : ''}
+    ${rows ? `<table class="facts"><thead><tr><th scope="col">Fact</th><th scope="col">Value</th><th scope="col">Page</th><th scope="col">Where it says so</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="note">Found by matching patterns in the text, so check each one against the file.</p>` : ''}</details>`;
+}
+
+function renderEvidenceItem(ev) {
+  ev.download_url = ev.stored_filename ? `/api/evidence/${ev._id}/file` : null;
+  ev.integrity_status = ev.integrity_status || (ev.stored_filename ? 'unverified' : null);
+  const rel = ev.relevance && RELEVANCE[ev.relevance.status];
   const score = rel && ev.relevance.score !== null && ev.relevance.score !== undefined
     ? ` ${Math.round(ev.relevance.score * 100)}%` : '';
-  const timing = TIMING[link.approval_timing];
   const kind = esc([(ev.type || '').toUpperCase(), ev.file_size ? formatSize(ev.file_size) : ev.source].filter(Boolean).join(' · '));
   const file = ev.download_url ? `
       <a class="btn" href="${esc(ev.download_url)}" target="_blank" rel="noopener"><i class="ti ti-eye" aria-hidden="true"></i> Preview</a>
@@ -511,17 +555,16 @@ function renderEvidenceItem(link, canUnlink) {
     <i class="ti ${FILE_ICONS[ev.type] || 'ti-file-description'} file-icon" aria-hidden="true"></i>
     <div class="body">
       <div class="title">${esc(ev.title)}</div>
-      <div class="meta"><span>${kind}</span>${rel ? badge(rel, score) : ''}${timing ? badge(timing) : ''}</div>
-      <div class="meta"><span>Uploaded ${esc(formatDate(ev.uploaded_at))}${byName(ev.uploaded_by_name)}${here ? '' : ' for another decision'}</span></div>
-      <div class="meta"><span>Linked ${esc(formatDate(link.linked_at))}${byName(link.linked_by_name)}</span></div>
+      <div class="meta"><span>${kind}</span>${ev.download_url ? badge(INTEGRITY[ev.integrity_status] || INTEGRITY.unverified) : ''}${rel ? badge(rel, score) : ''}</div>
+      <div class="meta"><span>Uploaded ${esc(formatDate(ev.created_at))}${byName(ev.uploaded_by_name)}</span></div>
+      ${renderIntegrity(ev)}
+      ${renderFacts(ev)}
       ${renderReading(ev)}
       <div class="ev-actions">${file}
+        ${ev.download_url ? `<button class="btn" type="button" data-verify="${esc(ev._id)}"><i class="ti ti-shield-search" aria-hidden="true"></i> Verify integrity</button>` : ''}
         ${ev.meeting_id ? `<a class="btn" href="/meetings?decision=${esc(currentId)}&amp;meeting=${esc(ev.meeting_id)}"><i class="ti ti-file-check" aria-hidden="true"></i> Open transcript</a>` : ''}
-        <button class="btn" type="button" data-decisions="${esc(ev._id)}" aria-expanded="false" aria-controls="ld-${esc(ev._id)}"><i class="ti ti-git-branch" aria-hidden="true"></i> Linked decisions</button>
-        ${canUnlink ? `<button class="btn" type="button" data-unlink="${esc(link._id)}" data-title="${esc(ev.title)}"><i class="ti ti-unlink" aria-hidden="true"></i> Unlink</button>` : ''}
-        ${here ? `<button class="btn icon" type="button" data-delete="${esc(ev._id)}" aria-label="Delete ${esc(ev.title)}"><i class="ti ti-trash" aria-hidden="true"></i></button>` : ''}
+        <button class="btn icon" type="button" data-delete="${esc(ev._id)}" aria-label="Delete ${esc(ev.title)}"><i class="ti ti-trash" aria-hidden="true"></i></button>
       </div>
-      <div class="linked-decisions" id="ld-${esc(ev._id)}" hidden></div>
     </div>
   </li>`;
 }
@@ -531,38 +574,35 @@ async function loadEvidence() {
   const empty = $('evidence-empty');
   empty.hidden = false;
   empty.textContent = 'Loading evidence…';
-  const { ok, body } = await api(`/decisions/${currentId}/evidence-links`);
+  const { ok, body } = await api(`/decisions/${currentId}/evidence`);
   if (!ok) { list.innerHTML = ''; $('evidence-count').textContent = ''; empty.textContent = body.error || 'Could not load evidence'; return; }
-  $('evidence-count').textContent = `${body.count} linked`;
-  $('link-open').disabled = !body.can_link;
+  $('evidence-count').textContent = `${body.count} file${body.count === 1 ? '' : 's'}`;
   $('meetings-link').href = `/meetings?decision=${encodeURIComponent(currentId)}`;
   empty.hidden = body.count > 0;
-  empty.textContent = 'No evidence linked to this decision yet.';
-  list.innerHTML = body.links.map((link) => renderEvidenceItem(link, body.can_unlink)).join('');
-}
-
-async function toggleLinkedDecisions(btn) {
-  const box = $(`ld-${btn.dataset.decisions}`);
-  const open = btn.getAttribute('aria-expanded') === 'true';
-  btn.setAttribute('aria-expanded', String(!open));
-  box.hidden = open;
-  if (open) return;
-  box.textContent = 'Loading…';
-  const { ok, body } = await api(`/evidence/${btn.dataset.decisions}/decisions?history=1`);
-  if (!ok) { box.textContent = body.error || 'Could not load linked decisions'; return; }
-  const row = (l) => {
-    const d = l.decision;
-    const name = d ? `<a href="/intake?decision=${esc(d._id)}">${esc(d.title)}</a> <span class="id">ID ${esc(d._id)}</span> · ${esc(d.status || 'status unknown')}` : 'A deleted decision';
-    const ended = l.status === 'active' ? '' : ` · unlinked ${esc(formatDate(l.unlinked_at))}${byName(l.unlinked_by_name)}`;
-    return `<li>${name} · linked ${esc(formatDate(l.linked_at))}${ended}</li>`;
-  };
-  const active = body.links.filter((l) => l.status === 'active');
-  const past = body.links.filter((l) => l.status !== 'active');
-  box.innerHTML = `<strong>Supports ${active.length} decision${active.length === 1 ? '' : 's'}</strong><ul>${active.map(row).join('')}</ul>` +
-    (past.length ? `<strong>Earlier links</strong><ul>${past.map(row).join('')}</ul>` : '');
+  empty.textContent = 'No evidence for this decision yet.';
+  list.innerHTML = body.evidence.map(renderEvidenceItem).join('');
 }
 
 $('evidence-list').addEventListener('click', async (e) => {
+  const verify = e.target.closest('[data-verify]');
+  if (verify) {
+    verify.disabled = true;
+    setMsg($('evidence-msg'), 'Checking the file’s fingerprint…', true);
+    const { ok, body } = await api(`/evidence/${verify.dataset.verify}/integrity`);
+    const info = ok && INTEGRITY[body.integrity_status];
+    setMsg($('evidence-msg'), info ? `Integrity check: ${info.label}.` : (body.error || 'Could not check the file.'), ok && body.integrity_status === 'verified');
+    loadEvidence();
+    return;
+  }
+  const facts = e.target.closest('[data-facts]');
+  if (facts) {
+    facts.disabled = true;
+    facts.textContent = 'Extracting…';
+    const { ok, body } = await api(`/evidence/${facts.dataset.facts}/key-facts`, { method: 'POST' });
+    setMsg($('evidence-msg'), ok ? `Key facts: ${(body.key_facts || []).length} found.` : (body.error || 'Could not extract key facts.'), ok);
+    loadEvidence();
+    return;
+  }
   const retry = e.target.closest('[data-read]');
   if (retry) {
     retry.disabled = true;
@@ -570,17 +610,6 @@ $('evidence-list').addEventListener('click', async (e) => {
     const { ok, body } = await api(`/evidence/${retry.dataset.read}/ai-reading`, { method: 'POST' });
     const done = ok && body.ai_reading && body.ai_reading.status === 'done';
     setMsg($('evidence-msg'), done ? 'AI reading finished.' : (body.error || 'AI still could not read it. Try again later.'), done);
-    loadEvidence();
-    return;
-  }
-  const decisionsBtn = e.target.closest('[data-decisions]');
-  if (decisionsBtn) { toggleLinkedDecisions(decisionsBtn); return; }
-  const unlink = e.target.closest('[data-unlink]');
-  if (unlink) {
-    if (!confirm(`Unlink "${unlink.dataset.title}" from this decision? The file stays, and the link is kept in the history.`)) return;
-    unlink.disabled = true;
-    const { ok, body } = await api(`/evidence-links/${unlink.dataset.unlink}/unlink`, { method: 'POST' });
-    setMsg($('evidence-msg'), ok ? 'Evidence unlinked. The file is still available.' : body.error, ok);
     loadEvidence();
     return;
   }
@@ -607,65 +636,11 @@ $('evidence-form').addEventListener('submit', async (e) => {
   loadEvidence();
 });
 
-/* link existing evidence */
-
-let linkPage = 1;
-let searchTimer;
-
-async function searchLinkable() {
-  const results = $('link-results');
-  results.innerHTML = '<li class="empty">Searching…</li>';
-  const q = $('link-search').value.trim();
-  const { ok, body } = await api(`/decisions/${currentId}/linkable-evidence?q=${encodeURIComponent(q)}&page=${linkPage}`);
-  if (!ok) { results.innerHTML = `<li class="empty">${esc(body.error || 'Could not load evidence')}</li>`; return; }
-  results.innerHTML = body.items.length ? body.items.map((ev) => `<li class="item">
-      <i class="ti ${FILE_ICONS[ev.type] || 'ti-file-description'} file-icon" aria-hidden="true"></i>
-      <div class="body">
-        <div class="title">${esc(ev.title)}</div>
-        <div class="meta"><span>${esc((ev.type || '').toUpperCase())} · uploaded ${esc(formatDate(ev.uploaded_at))}${byName(ev.uploaded_by_name)}</span></div>
-      </div>
-      <button class="btn" type="button" data-link="${esc(ev._id)}"><i class="ti ti-link" aria-hidden="true"></i> Link</button>
-    </li>`).join('') : `<li class="empty">${q ? 'No matching evidence.' : 'No other evidence from your decisions to link.'}</li>`;
-  $('link-page').textContent = `Page ${body.page} of ${body.pages}`;
-  $('link-prev').disabled = body.page <= 1;
-  $('link-next').disabled = body.page >= body.pages;
-}
-
-$('link-open').addEventListener('click', () => {
-  const panel = $('link-panel');
-  panel.hidden = !panel.hidden;
-  $('link-open').setAttribute('aria-expanded', String(!panel.hidden));
-  if (!panel.hidden) { linkPage = 1; $('link-msg').textContent = ''; searchLinkable(); $('link-search').focus(); }
-});
-$('link-search').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { linkPage = 1; searchLinkable(); }, 300);
-});
-$('link-prev').addEventListener('click', () => { linkPage -= 1; searchLinkable(); });
-$('link-next').addEventListener('click', () => { linkPage += 1; searchLinkable(); });
-
-$('link-results').addEventListener('click', async (e) => {
-  const btn = e.target.closest('[data-link]');
-  if (!btn) return;
-  btn.disabled = true;
-  const { ok, body } = await api(`/decisions/${currentId}/evidence-links`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ evidence_id: btn.dataset.link }),
-  });
-  setMsg($('link-msg'), ok ? `Linked "${body.evidence.title}" to this decision.` : (body.error || 'Could not link it.'), ok);
-  if (!ok) { btn.disabled = false; return; }
-  loadEvidence();
-  searchLinkable();
-});
-
 // Keep the chosen decision in the address bar, so a refresh or a shared link opens it again.
 $('decision-select').addEventListener('change', (e) => {
-  $('link-panel').hidden = true;
-  $('link-open').disabled = true;
-  $('link-open').setAttribute('aria-expanded', 'false');
   $('evidence-count').textContent = '';
   history.replaceState(null, '', e.target.value ? `?decision=${encodeURIComponent(e.target.value)}` : location.pathname);
+  if (!e.target.value) { renderAnalysis('risks', null); renderAnalysis('premortem', null); }
 });
 
 /* ---------- 3. auto risk ---------- */
@@ -724,12 +699,15 @@ const SEVERITY = {
   medium: { label: 'Medium', color: 'var(--medium)' },
   high:   { label: 'High',   color: 'var(--critical)' },
 };
-const SOURCE_LABEL = { ai: 'Suggested by AI', ai_edited: 'AI, edited by you', manual: 'Added by you' };
+const SOURCE_LABEL = {
+  ai: 'Suggested by AI', ai_edited: 'AI, edited by you', manual: 'Added by you',
+  ai_reviewed: 'AI suggestion with sources, reviewed by a person', premortem: 'From the pre-mortem, reviewed by a person',
+};
 
 function renderRiskNotes(notes) {
   $('risk-notes-empty').hidden = notes.length > 0;
   $('risk-notes-list').innerHTML = notes.map((n, i) => `
-    <li class="note-row" data-source="${esc(n.source)}" style="--c:${SEVERITY[n.severity].color}">
+    <li class="note-row" data-source="${esc(n.source)}" data-suggestion="${esc(n.suggestion_id || '')}" style="--c:${SEVERITY[n.severity].color}">
       <label class="sr-only" for="note-text-${i}">Risk ${i + 1}</label>
       <textarea id="note-text-${i}" maxlength="300">${esc(n.text)}</textarea>
       <button class="btn icon" type="button" data-remove aria-label="Delete risk ${i + 1}"><i class="ti ti-trash" aria-hidden="true"></i></button>
@@ -750,6 +728,7 @@ function collectRiskNotes() {
     text: row.querySelector('textarea').value,
     severity: row.querySelector('select').value,
     source: row.dataset.source,
+    ...(row.dataset.suggestion ? { suggestion_id: row.dataset.suggestion } : {}),
   }));
 }
 
@@ -757,6 +736,8 @@ async function loadRiskNotes() {
   setMsg($('risk-notes-msg'), '', true);
   const { ok, body } = await api(`/decisions/${currentId}/risk-notes`);
   renderRiskNotes(ok ? body.risk_notes : []);
+  loadAnalysis('risks');
+  loadAnalysis('premortem');
 }
 
 const notesList = $('risk-notes-list');
@@ -811,6 +792,190 @@ $('save-risks').addEventListener('click', async () => {
   });
   setMsg($('risk-notes-msg'), body.error || 'Please fix the highlighted risks.', false);
 });
+
+/* evidence-grounded risk notes and pre-mortem */
+
+const LEVEL = {
+  high: { label: 'High', color: 'var(--critical)', icon: 'ti-circle-filled' },
+  medium: { label: 'Medium', color: 'var(--high)', icon: 'ti-circle-half-2' },
+  low: { label: 'Low', color: 'var(--low)', icon: 'ti-circle' },
+};
+const REVIEW = {
+  accepted: { label: 'Saved as risk note', color: 'var(--low)', icon: 'ti-check' },
+  rejected: { label: 'Rejected', color: 'var(--muted)', icon: 'ti-x' },
+  dismissed: { label: 'Dismissed', color: 'var(--muted)', icon: 'ti-x' },
+};
+const SOURCE_KIND = {
+  decision_field: 'Decision', assumption: 'Assumption', risk_note: 'Saved risk note', key_fact: 'Key fact',
+  pdf_text: 'PDF text', text: 'File text', handwriting: 'Handwriting (AI reading)', diagram: 'Diagram (AI reading)',
+  transcript: 'Meeting transcript',
+};
+const MODE_TEXT = {
+  risks: { title: 'AI risk suggestions', label: 'AI suggestion', icon: 'ti-sparkles', accept: 'Accept', reject: 'Reject',
+           loading: 'Reading the decision and its evidence… this can take up to a minute.' },
+  premortem: { title: 'Pre-mortem: hypothetical failure scenarios', label: 'Hypothetical scenario', icon: 'ti-history-toggle',
+               accept: 'Convert to risk note', reject: 'Dismiss',
+               loading: 'Imagining how this decision could fail… this can take up to a minute.' },
+};
+const analyses = { risks: null, premortem: null };
+
+function stampText(seconds) {
+  const s = Math.floor(seconds);
+  return [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+}
+
+function sourceLine(s) {
+  const where = s.source_type === 'decision_field' ? `field “${esc(s.decision_field)}”`
+    : s.source_type === 'risk_note' ? esc(s.decision_field)
+    : esc(s.filename || s.meeting_title || '');
+  const place = [s.page_number ? `page ${esc(s.page_number)}` : '', s.timestamp != null ? `at ${stampText(s.timestamp)}` : '']
+    .filter(Boolean).join(', ');
+  const integrity = s.evidence_id && INTEGRITY[s.integrity_status] && s.integrity_status !== 'verified'
+    ? ' ' + badge(INTEGRITY[s.integrity_status]) : '';
+  const id = s.evidence_id ? ` <span class="mono">ID ${esc(s.evidence_id)}</span>` : '';
+  return `<li><strong>${esc(SOURCE_KIND[s.source_type] || s.source_type)}:</strong> ${where}${place ? ` — ${place}` : ''}${integrity}${id}
+    <br><q>${esc(s.excerpt)}</q> <a href="${esc(s.link)}" target="_blank" rel="noopener">View source</a></li>`;
+}
+
+function field(label, value) {
+  return value ? `<p><span class="k">${label}:</span> ${esc(value)}</p>` : '';
+}
+
+function renderSuggestion(s, mode, data) {
+  const t = MODE_TEXT[mode];
+  const sev = LEVEL[s.severity];
+  const review = REVIEW[s.review_status];
+  const pending = s.review_status === 'pending' && data.can_review;
+  const lock = data.can_save ? '' : ' disabled title="Risk notes are locked while the decision is under review or decided"';
+  const body = mode === 'risks'
+    ? field('What could happen', s.description) + field('Why (from the sources)', s.reason) +
+      field('AI inference', s.inference) + field('Potential impact', s.impact) + field('Suggested mitigation', s.mitigation)
+    : field('What could go wrong', s.what_could_go_wrong) + field('Possible root cause', s.root_cause) +
+      (s.early_warning_signs?.length ? `<p><span class="k">Early warning signs:</span></p><ul>${s.early_warning_signs.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '') +
+      field('Consequences', s.consequences) + field('Prevention', s.preventive_measures) + field('Contingency plan', s.contingency_plan);
+  return `<li class="ai-card" style="--c:${sev.color}" data-sid="${esc(s._id)}">
+    <div class="meta">${badge({ label: t.label, color: 'var(--tab-4)', icon: t.icon })}
+      ${mode === 'risks' ? badge({ label: s.category, color: 'var(--tab-3)', icon: 'ti-tag' }) : ''}
+      ${badge(sev, ' severity')}${badge(LEVEL[s.likelihood], ' likelihood')}
+      ${s.edited ? badge({ label: 'Edited by a person', color: 'var(--tab-2)', icon: 'ti-pencil' }) : ''}
+      ${review ? badge(review) : ''}</div>
+    <h4>${esc(s.title)}</h4>
+    ${s.contradiction ? `<div class="ai-box warn"><strong>Sources disagree:</strong> ${esc(s.contradiction)}</div>` : ''}
+    ${body}
+    <p class="k">Sources</p><ul class="ai-sources">${s.sources.map(sourceLine).join('')}</ul>
+    <details class="reading"><summary>More details</summary>
+      ${field('Limitations', s.limitations)}${s.confidence ? field('AI confidence', s.confidence) : ''}
+      <p class="note">Likelihood and severity are rough AI estimates for you to review.${mode === 'premortem' ? ' This scenario is imagined, not something that has happened.' : ''}</p>
+      ${s.edited ? `<p class="note">Original AI title: ${esc(s.original?.title)}</p>` : ''}
+      ${s.review_status === 'accepted' ? `<p class="note">Saved by ${esc(s.reviewed_by_name)} on ${esc(formatDate(s.reviewed_at))}.</p>` : ''}
+    </details>
+    ${pending ? `<div class="ev-actions">
+      <button class="btn" type="button" data-ai="accept"${lock}><i class="ti ti-check" aria-hidden="true"></i> ${t.accept}</button>
+      <button class="btn" type="button" data-ai="edit"><i class="ti ti-pencil" aria-hidden="true"></i> Edit</button>
+      <button class="btn" type="button" data-ai="reject"><i class="ti ti-x" aria-hidden="true"></i> ${t.reject}</button>
+      ${s.sources[0] ? `<a class="btn" href="${esc(s.sources[0].link)}" target="_blank" rel="noopener"><i class="ti ti-external-link" aria-hidden="true"></i> View source</a>` : ''}
+    </div>` : ''}
+    <div class="ai-edit" hidden></div>
+  </li>`;
+}
+
+function renderAnalysis(mode, data, state) {
+  const box = $(mode === 'risks' ? 'ai-risks' : 'ai-premortem');
+  const t = MODE_TEXT[mode];
+  analyses[mode] = data;
+  const head = `<h3 id="ai-${mode === 'risks' ? 'risks' : 'premortem'}-title"><i class="ti ${t.icon}" aria-hidden="true"></i> ${t.title}</h3>`;
+  if (state) { box.hidden = false; box.innerHTML = head + `<p class="ai-status">${esc(state)}</p>`; return; }
+  const a = data && data.analysis;
+  if (!a) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  const stats = a.stats || {};
+  const dropped = (stats.unsupported || 0) + (stats.invalid || 0);
+  let html = head + `<div class="ai-status"><span>Generated ${esc(formatDate(a.created_at))}${byName(a.created_by_name)} · ${esc(a.model || '')} · ${a.source_count} sources read</span>
+    ${data.cached ? badge({ label: 'Saved result, nothing changed', color: 'var(--muted)', icon: 'ti-database' }) : ''}
+    ${a.outdated ? badge({ label: 'Out of date', color: 'var(--medium)', icon: 'ti-clock-exclamation' }) : ''}
+    ${data.can_review ? `<button class="btn icon" type="button" data-regen="${mode}"><i class="ti ti-refresh" aria-hidden="true"></i> Regenerate</button>` : ''}</div>`;
+  if (a.outdated) html += '<div class="ai-box warn">The decision or its evidence changed after this analysis. Regenerate for an up-to-date result.</div>';
+  if (a.conflicts?.length) {
+    html += `<div class="ai-box warn"><strong>Sources disagree</strong> (not resolved, check them):<ul>${a.conflicts.map((c) =>
+      `<li>${esc(c.label)}: ${c.values.map((v) => `${esc(v.value)} (${esc(v.filename || '')}${v.page_number ? `, page ${esc(v.page_number)}` : ''})`).join(' vs ')}</li>`).join('')}</ul></div>`;
+  }
+  if (a.excluded?.length) {
+    html += `<div class="ai-box"><strong>Left out:</strong><ul>${a.excluded.map((x) => `<li>${esc(x.filename || x.evidence_id)}: ${esc(x.reason)}</li>`).join('')}</ul></div>`;
+  }
+  if (dropped) html += `<p class="ai-status">${dropped} AI answer${dropped === 1 ? ' was' : 's were'} dropped because ${dropped === 1 ? 'its' : 'their'} sources could not be checked.</p>`;
+  if (a.status === 'failed') html += `<p class="msg err">${esc(a.error || 'AI analysis failed.')}</p>`;
+  else if (a.status === 'insufficient') html += '<p class="empty">There is not enough information yet. Add a fuller description, evidence or meeting notes, then try again.</p>';
+  else if (!data.suggestions.length) html += `<p class="empty">The AI found no ${mode === 'risks' ? 'risks' : 'scenarios'} it could support with the sources.</p>`;
+  html += `<ul class="list">${data.suggestions.filter((s) => s.review_status !== 'superseded').map((s) => renderSuggestion(s, mode, data)).join('')}</ul>`;
+  box.innerHTML = html;
+}
+
+async function loadAnalysis(mode) {
+  if (!currentId) { renderAnalysis(mode, null); return; }
+  const { ok, body } = await api(`/decisions/${currentId}/risk-analysis?mode=${mode}`);
+  renderAnalysis(mode, ok ? body : null);
+}
+
+async function runAnalysis(mode, regenerate) {
+  const btn = $(mode === 'risks' ? 'gen-risks' : 'run-premortem');
+  btn.disabled = true;
+  renderAnalysis(mode, analyses[mode], MODE_TEXT[mode].loading);
+  const { ok, status, body } = await api(`/decisions/${currentId}/risk-analysis`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode, regenerate: !!regenerate }),
+  });
+  btn.disabled = false;
+  if (!ok && !body.analysis) { renderAnalysis(mode, analyses[mode], body.error || (status === 0 ? 'Cannot reach the server.' : 'AI analysis failed.')); return; }
+  const full = await api(`/decisions/${currentId}/risk-analysis?mode=${mode}`);  // adds the review permissions
+  renderAnalysis(mode, full.ok ? { ...full.body, cached: body.cached } : body);
+}
+
+$('gen-risks').addEventListener('click', () => runAnalysis('risks'));
+$('run-premortem').addEventListener('click', () => runAnalysis('premortem'));
+
+function editForm(s, mode) {
+  const sel = (name, value) => `<select name="${name}">${Object.entries(LEVEL).map(([v, i]) => `<option value="${v}" ${v === value ? 'selected' : ''}>${i.label}</option>`).join('')}</select>`;
+  const main = mode === 'risks' ? ['description', 'What could happen'] : ['what_could_go_wrong', 'What could go wrong'];
+  const fix = mode === 'risks' ? ['mitigation', 'Suggested mitigation'] : ['preventive_measures', 'Prevention'];
+  return `<div class="field"><label>Title<input type="text" name="title" maxlength="120" value="${esc(s.title)}"></label></div>
+    <div class="field"><label>${main[1]}<textarea name="${main[0]}" maxlength="800">${esc(s[main[0]])}</textarea></label></div>
+    <div class="field"><label>${fix[1]}<textarea name="${fix[0]}" maxlength="800">${esc(s[fix[0]])}</textarea></label></div>
+    <div class="two"><div class="field"><label>Severity ${sel('severity', s.severity)}</label></div>
+      <div class="field"><label>Likelihood ${sel('likelihood', s.likelihood)}</label></div></div>
+    <div class="ev-actions"><button class="btn" type="button" data-ai="save-edit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save changes</button>
+      <button class="btn" type="button" data-ai="cancel-edit">Cancel</button></div>`;
+}
+
+['ai-risks', 'ai-premortem'].forEach((boxId) => $(boxId).addEventListener('click', async (e) => {
+  const mode = boxId === 'ai-risks' ? 'risks' : 'premortem';
+  const regen = e.target.closest('[data-regen]');
+  if (regen) { runAnalysis(mode, true); return; }
+  const btn = e.target.closest('[data-ai]');
+  if (!btn) return;
+  const card = btn.closest('.ai-card');
+  const sid = card.dataset.sid;
+  const s = analyses[mode].suggestions.find((x) => x._id === sid);
+  const action = btn.dataset.ai;
+  const form = card.querySelector('.ai-edit');
+  if (action === 'edit') { form.innerHTML = editForm(s, mode); form.hidden = false; form.querySelector('input').focus(); return; }
+  if (action === 'cancel-edit') { form.hidden = true; return; }
+  btn.disabled = true;
+  let res;
+  if (action === 'save-edit') {
+    const changes = Object.fromEntries([...form.querySelectorAll('[name]')].map((el) => [el.name, el.value]));
+    res = await api(`/risk-suggestions/${sid}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changes) });
+  } else {
+    res = await api(`/risk-suggestions/${sid}/${action}`, { method: 'POST' });
+  }
+  if (!res.ok) { btn.disabled = false; setMsg($('risk-notes-msg'), res.body.error || 'That did not work.', false); return; }
+  if (action === 'accept' && res.body.note) {
+    const notes = collectRiskNotes();
+    if (!notes.some((n) => n.suggestion_id === res.body.note.suggestion_id)) renderRiskNotes([...notes, res.body.note]);
+    setMsg($('risk-notes-msg'), 'Saved as a risk note. It is marked as an AI suggestion reviewed by a person.', true);
+  } else if (action === 'save-edit') {
+    setMsg($('risk-notes-msg'), 'Changes saved. Accept it to add it to the risk notes.', true);
+  }
+  loadAnalysis(mode);
+}));
 
 loadDecisions(new URLSearchParams(location.search).get('decision') || '');
 </script>

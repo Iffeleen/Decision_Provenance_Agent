@@ -612,7 +612,11 @@ async function showMeeting(fillEditor) {
 
   const audio = $('r-audio');
   if (m.source_type === 'audio' && m.file_url) {
-    if (audio.getAttribute('src') !== m.file_url) audio.src = m.file_url;
+    if (audio.getAttribute('src') !== m.file_url) {
+      audio.src = m.file_url;
+      const t = Number(params.get('t'));  // opened from a risk source: start at that moment
+      if (t > 0) audio.addEventListener('loadedmetadata', () => { audio.currentTime = t; }, { once: true });
+    }
     audio.hidden = false;
   } else { audio.hidden = true; audio.removeAttribute('src'); }
 

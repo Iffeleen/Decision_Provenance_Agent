@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, g, jsonify, request
@@ -9,7 +10,8 @@ from .graph_routes import parse_object_id
 
 risk_notes_bp = Blueprint('risk_notes', __name__, url_prefix='/api')
 
-SOURCES = ('ai', 'ai_edited', 'manual')
+SOURCES = ('ai', 'ai_edited', 'manual', 'ai_reviewed', 'premortem')  # last two: accepted evidence-grounded suggestions
+SUGGESTION_ID = re.compile(r'^[0-9a-f]{24}$')  # links a note back to its AI suggestion and sources
 MAX_NOTES = 20
 
 
@@ -88,7 +90,10 @@ def save_risk_notes(decision_id):
         elif source not in SOURCES:
             errors[str(index)] = f'Source must be one of: {", ".join(SOURCES)}'
         else:
-            cleaned.append({'text': text, 'severity': severity, 'source': source})
+            note_out = {'text': text, 'severity': severity, 'source': source}
+            if SUGGESTION_ID.match(str(note.get('suggestion_id', ''))):
+                note_out['suggestion_id'] = note['suggestion_id']
+            cleaned.append(note_out)
     if errors:
         return jsonify({'errors': errors}), 400
 

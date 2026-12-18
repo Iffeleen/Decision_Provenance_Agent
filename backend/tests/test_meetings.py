@@ -26,15 +26,14 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app import create_app, transcription  # noqa: E402
-from app.routes import evidence_link_routes, meeting_routes  # noqa: E402
+from app.routes import meeting_routes  # noqa: E402
 from test_evidence_ai import TYPED, make_pdf  # noqa: E402
 
 MP3 = b'ID3\x04\x00' + b'\x00' * 200
 WAV = b'RIFF\x24\x00\x00\x00WAVEfmt ' + b'\x00' * 200
 M4A = b'\x00\x00\x00\x20ftypM4A ' + b'\x00' * 200
 WEBM = b'\x1a\x45\xdf\xa3' + b'\x00' * 200
-ROUTE_MODULES = ('graph_routes', 'decision_routes', 'evidence_routes', 'evidence_link_routes',
-                 'meeting_routes', 'provenance_routes')
+ROUTE_MODULES = ('graph_routes', 'decision_routes', 'evidence_routes', 'meeting_routes', 'provenance_routes')
 
 
 def whisper_reply(segments, language='english', duration=None):
@@ -63,7 +62,6 @@ def docx_bytes(paragraphs, extra=b''):
 class MeetingTranscriptTest(unittest.TestCase):
     def setUp(self):
         self.db = mongomock.MongoClient().db
-        evidence_link_routes._indexed_dbs.clear()
         meeting_routes._indexed_dbs.clear()
         self.upload_dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.upload_dir)
@@ -141,9 +139,9 @@ class MeetingTranscriptTest(unittest.TestCase):
         self.assertEqual(kwargs['headers']['Authorization'], 'Bearer sk-test-secret')
         self.assertEqual(kwargs['files']['file'][2], 'audio/mpeg')
 
-        links = self.client.get(f'/api/decisions/{self.d1}/evidence-links').get_json()['links']
-        self.assertEqual(links[0]['evidence']['meeting_id'], m['_id'])
-        self.assertIsNotNone(links[0]['evidence']['relevance']['score'])  # checked against the transcript
+        evidence = self.client.get(f'/api/decisions/{self.d1}/evidence').get_json()['evidence']
+        self.assertEqual(evidence[0]['meeting_id'], m['_id'])
+        self.assertIsNotNone(evidence[0]['relevance']['score'])  # checked against the transcript
         download = self.client.get(m['file_url'])
         self.assertEqual(download.data, MP3)  # original recording kept unchanged
         download.close()
@@ -315,18 +313,13 @@ class MeetingTranscriptTest(unittest.TestCase):
         self.assertIn('a single click', why['meetings'][0]['transcript'])
         self.assertEqual(self.db.activity_logs.count_documents({'type': 'transcript_edited'}), 1)
 
-    def test_many_transcripts_linking_and_delete_protection(self):
+    def test_many_transcripts_and_delete_protection(self):
         a = self.written(b'Eshika: first meeting notes here.', 'one.txt').get_json()
         self.written(b'Ifreet: second meeting notes here.', 'two.txt')
         self.assertEqual(self.client.get(f'/api/decisions/{self.d1}/transcripts').get_json()['count'], 2)
-        link = self.client.post(f'/api/decisions/{self.d2}/evidence-links', json={'evidence_id': a['evidence_id']})
-        self.assertEqual(link.status_code, 201)
-        self.assertEqual(self.client.post(f'/api/decisions/{self.d2}/evidence-links',
-                                          json={'evidence_id': a['evidence_id']}).status_code, 409)
-        other = self.client.get(f'/api/decisions/{self.d2}/transcripts').get_json()
-        self.assertEqual([t['_id'] for t in other['transcripts']], [a['_id']])
+        self.assertEqual(self.client.get(f'/api/decisions/{self.d2}/transcripts').get_json()['count'], 0)
         self.assertEqual(self.client.delete(f"/api/evidence/{a['evidence_id']}").status_code, 409)
-        self.assertEqual(self.db.evidence.count_documents({}), 2)  # linking never copied a file
+        self.assertEqual(self.db.evidence.count_documents({}), 2)
 
     def test_permissions(self):
         meeting_id = self.audio().get_json()['_id']
