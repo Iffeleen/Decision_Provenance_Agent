@@ -9,6 +9,7 @@ Status flow:
                      -> rejected            (final)
                      -> changes_requested -> (owner edits) -> pending again
 """
+import os
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -19,6 +20,8 @@ from .. import activity
 from ..auth import login_required, roles_required
 from ..db import get_db
 from .decision_routes import TEXT_FIELDS, clean_text
+from .evidence_link_routes import backfill_legacy
+from .evidence_routes import UPLOAD_FOLDER, file_sha256
 from .graph_routes import parse_object_id, serialize_doc
 
 approval_bp = Blueprint('approvals', __name__, url_prefix='/api')
@@ -64,7 +67,89 @@ def chain_json(decision):
         'approval_steps': [serialize_doc(s) for s in decision.get('approval_steps', [])],
         'waiting_for': step['approver_name'] if step else None,
         'waiting_for_id': str(step['approver_id']) if step else None,
+        'importance': decision.get('importance'),
+        'high_risks': high_risks(decision),  # Module 3 extra: approvers must tick each one before approving
     }
+
+
+# ---------- Eshika Module 2 extra: risk-aware routing + readiness gate ----------
+
+def high_risks(decision):
+    """Text of every High-severity risk note (Ifreet's risk_notes field)."""
+    return [n['text'] for n in decision.get('risk_notes') or [] if n.get('severity') == 'high']
+
+
+def approvers_required(decision):
+    """Critical decisions, or decisions with a High risk, need a second approver."""
+    return 2 if decision.get('importance') == 'critical' or high_risks(decision) else 1
+
+
+def linked_evidence(db, decision):
+    """Evidence actively linked to this decision (Ifreet's evidence_links), oldest first."""
+    backfill_legacy(db, list(db.evidence.find({'decision_id': decision['_id']}, {'decision_id': 1, 'created_at': 1})))
+    ids = db.evidence_links.distinct('evidence_id', {'decision_id': decision['_id'], 'status': 'active'})
+    return list(db.evidence.find({'_id': {'$in': ids}}).sort('created_at', 1))
+
+
+def readiness(db, decision):
+    """What is still missing before this decision may be submitted."""
+    relevant = [e for e in linked_evidence(db, decision)
+                if (e.get('relevance') or {}).get('status') != 'possibly_unrelated']
+    need = approvers_required(decision)
+    have = len(decision.get('approval_steps', []))
+    missing = []
+    if not relevant:
+        missing.append('Attach at least one relevant evidence file')
+    if not decision.get('risk_notes'):
+        missing.append('Save at least one risk note')
+    if have < need:
+        why = 'it is critical' if decision.get('importance') == 'critical' else 'it has a High-severity risk'
+        missing.append(f'Assign at least {need} approvers, because {why}')
+    return {'ready': not missing, 'missing': missing, 'approvers_required': need, 'approvers_assigned': have,
+            'relevant_evidence': len(relevant), 'risk_notes': len(decision.get('risk_notes') or []),
+            'high_risks': high_risks(decision)}
+
+
+@approval_bp.route('/decisions/<decision_id>/readiness', methods=['GET'])
+@login_required
+def decision_readiness(decision_id):
+    decision, error = find_decision(decision_id)
+    if error:
+        return error
+    return jsonify(readiness(get_db(), decision)), 200
+
+
+# ---------- Eshika Module 3 extra: approval snapshot + change flag ----------
+
+def fingerprint(evidence):
+    """SHA-256 of the evidence file now (stored value if Ifreet saved one), or None if there is no file."""
+    if evidence.get('sha256'):
+        return evidence['sha256']
+    path = os.path.join(UPLOAD_FOLDER, evidence.get('stored_filename') or '')
+    return file_sha256(path) if evidence.get('stored_filename') and os.path.isfile(path) else None
+
+
+def take_snapshot(db, decision):
+    """What the approver could see at sign-off: evidence ids + fingerprints, and the risk notes."""
+    return {
+        'evidence': [{'evidence_id': str(e['_id']), 'title': e.get('title'), 'sha256': fingerprint(e)}
+                     for e in linked_evidence(db, decision)],
+        'risk_notes': [{'text': n.get('text'), 'severity': n.get('severity')} for n in decision.get('risk_notes') or []],
+    }
+
+
+def evidence_changes(snapshot, current):
+    """Compare a sign-off snapshot with the evidence now. current = {evidence_id: (title, sha256)}."""
+    then = {e['evidence_id']: e for e in snapshot['evidence']}
+    changes = []
+    for eid, e in then.items():
+        if eid not in current:
+            changes.append({'evidence_id': eid, 'title': e['title'], 'change': 'removed'})
+        elif current[eid][1] != e['sha256']:
+            changes.append({'evidence_id': eid, 'title': e['title'], 'change': 'file_changed'})
+    changes += [{'evidence_id': eid, 'title': title, 'change': 'added'}
+                for eid, (title, _) in current.items() if eid not in then]
+    return changes
 
 
 # ---------- Lists for the approvals page (one per role) ----------
@@ -187,10 +272,13 @@ def submit_decision(decision_id):
     steps = decision.get('approval_steps', [])
     if not steps:
         return jsonify({'error': 'Assign at least one approver before submitting'}), 400
+    db = get_db()
+    gate = readiness(db, decision)  # Module 2 extra: readiness gate + risk-aware routing
+    if not gate['ready']:
+        return jsonify({'error': 'Not ready to submit: ' + '; '.join(gate['missing']), 'missing': gate['missing']}), 400
 
     for step in steps:  # a resubmitted decision goes through the whole chain again
-        step.update({'status': 'pending', 'comment': None, 'acted_at': None})
-    db = get_db()
+        step.update({'status': 'pending', 'comment': None, 'acted_at': None, 'acknowledged_risks': []})
     previous_status = decision.get('status')
     db.decisions.update_one({'_id': decision['_id']}, {'$set': {
         'status': 'pending', 'approval_steps': steps, 'updated_at': datetime.now(timezone.utc)}})
@@ -229,8 +317,21 @@ def review_decision(decision_id):
     if step is None or step['approver_id'] != g.user['_id']:
         return jsonify({'error': 'This decision is not waiting for your approval'}), 403
 
+    # Module 3 extra: approve with eyes open. Every High risk must be ticked before approving.
+    acknowledged = []
+    if action == 'approve':
+        ticked = data.get('acknowledged_risks') or []
+        if not isinstance(ticked, list):
+            return jsonify({'error': 'acknowledged_risks must be a list of risk texts'}), 400
+        acknowledged = high_risks(decision)
+        unticked = [r for r in acknowledged if r not in ticked]
+        if unticked:
+            return jsonify({'error': 'Acknowledge every High-severity risk before approving',
+                            'unacknowledged': unticked}), 400
+
     now = datetime.now(timezone.utc)
-    step.update({'status': ACTIONS[action], 'comment': comment or None, 'acted_at': now})
+    step.update({'status': ACTIONS[action], 'comment': comment or None, 'acted_at': now,
+                 'acknowledged_risks': acknowledged})
     if action == 'approve':
         new_status = 'pending' if current_step(decision) else 'approved'  # more approvers left?
     else:
@@ -251,7 +352,9 @@ def review_decision(decision_id):
     activity.log_activity(
         db, decision['_id'], log_type, f"{g.user['name']} {verb} the decision",
         {'round': max(activity.approval_round(db, decision['_id']), 1), 'step': step['order'],
-         'approver': g.user['name'], 'comment': comment or None, 'decision_status': new_status})
+         'approver': g.user['name'], 'comment': comment or None, 'decision_status': new_status,
+         # Module 3 extra: kept in the append-only log, so a later sign-off never overwrites it
+         'acknowledged_risks': acknowledged, 'snapshot': take_snapshot(db, decision)})
     return jsonify(chain_json(get_db().decisions.find_one({'_id': decision['_id']}))), 200
 
 
@@ -268,6 +371,7 @@ def signoff_log(decision_id):
         return error
     db = get_db()
     activity.ensure_indexes(db)
+    current = {str(e['_id']): (e.get('title'), fingerprint(e)) for e in linked_evidence(db, decision)}
     logs = db.activity_logs.find({'decision_id': decision['_id'],
                                   'type': {'$in': list(activity.REVIEW_TYPES)}}).sort('created_at', 1)
     signoffs = [{
@@ -279,5 +383,11 @@ def signoff_log(decision_id):
         'signed_at': log['created_at'].replace(tzinfo=timezone.utc).isoformat(),  # MongoDB gives back UTC without a zone
         'round': log.get('metadata', {}).get('round'),
         'step': log.get('metadata', {}).get('step'),
+        'acknowledged_risks': log.get('metadata', {}).get('acknowledged_risks', []),
+        'snapshot': log.get('metadata', {}).get('snapshot'),  # None for sign-offs made before this feature
+        'evidence_changes': (evidence_changes(log['metadata']['snapshot'], current)
+                             if log.get('metadata', {}).get('snapshot') else None),
     } for log in logs]
-    return jsonify({'decision': chain_json(decision), 'count': len(signoffs), 'signoffs': signoffs}), 200
+    changed = any(s['evidence_changes'] for s in signoffs if s['action'] == activity.APPROVED)
+    return jsonify({'decision': chain_json(decision), 'count': len(signoffs), 'signoffs': signoffs,
+                    'evidence_changed_after_approval': changed}), 200

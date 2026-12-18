@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 import mongomock
+from bson import ObjectId
 from werkzeug.security import generate_password_hash
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,6 +24,18 @@ from app import create_app  # noqa: E402
 DECISION = {'title': 'Open a Dhaka office', 'description': 'Rent a small office in Gulshan',
             'purpose': 'Be closer to our biggest clients', 'proposed_by': 'Pia',
             'decision_date': '2026-12-20', 'importance': 'high'}
+
+
+def make_ready(db, decision_id):
+    """Eshika Module 2 extra: the readiness gate needs one relevant evidence file and saved risk notes."""
+    oid = ObjectId(decision_id)
+    if db.evidence.find_one({'decision_id': oid}):  # the test uploaded its own file: count it as relevant
+        db.evidence.update_many({'decision_id': oid}, {'$set': {'relevance': {'status': 'relevant'}}})
+    else:
+        db.evidence.insert_one({'decision_id': oid, 'title': 'Office quote', 'relevance': {'status': 'relevant'},
+                                'created_at': datetime.now(timezone.utc)})
+    db.decisions.update_one({'_id': oid}, {'$set': {
+        'risk_notes': [{'text': 'Rent may go up next year', 'severity': 'low', 'source': 'manual'}]}})
 
 
 class EshikaModule3Test(unittest.TestCase):
@@ -43,6 +56,7 @@ class EshikaModule3Test(unittest.TestCase):
         self.decision_id = self.client.post('/api/decisions', json=DECISION).get_json()['_id']
         self.client.put(f'/api/decisions/{self.decision_id}/approvers',
                         json={'approver_ids': [self.ids['Ali'], self.ids['Bina']]})
+        make_ready(self.db, self.decision_id)
         self.client.post(f'/api/decisions/{self.decision_id}/submit')
 
     def login(self, name):
