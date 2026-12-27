@@ -58,6 +58,10 @@ def create_app():
     from .routes.provenance_routes import provenance_bp
     app.register_blueprint(provenance_bp)
 
+    # Pritam: outcome tracking (results of implemented decisions vs expectations)
+    from .routes.outcome_routes import outcome_bp
+    app.register_blueprint(outcome_bp)
+
     # Ifreet: meeting transcripts (audio with Whisper, or written)
     from .routes.meeting_routes import meeting_bp
     app.register_blueprint(meeting_bp)
@@ -155,6 +159,12 @@ def create_app():
         if not os.path.isdir(frontend_dir):
             return jsonify({'message': 'Frontend directory not found.'}), 200
         return send_from_directory(frontend_dir, 'timeline.html')
+
+    @app.route('/outcome')
+    def serve_outcome():
+        if not os.path.isdir(frontend_dir):
+            return jsonify({'message': 'Frontend directory not found.'}), 200
+        return send_from_directory(frontend_dir, 'outcome.html')
 
     @app.route('/meetings')
     def serve_meetings():

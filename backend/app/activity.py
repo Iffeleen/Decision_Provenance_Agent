@@ -49,6 +49,10 @@ RISK_DELETED = 'risk_deleted'
 REVIEW_RECORDED = 'review_recorded'
 
 SUBMIT_TYPES = (SUBMITTED, RESUBMITTED)
+# Pritam: outcome tracking (result of an implemented decision)
+OUTCOME_RECORDED = 'outcome_recorded'
+OUTCOME_UPDATED = 'outcome_updated'
+
 REVIEW_TYPES = (APPROVED, REJECTED, CHANGES_REQUESTED)
 
 _indexed_dbs = set()
