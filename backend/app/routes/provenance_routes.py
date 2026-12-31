@@ -2,6 +2,7 @@
 Pritam — Module 3: "Why Did We Do This?" query and Decision History Timeline.
 
 GET  /api/decisions/<id>/why        reasons, evidence, transcripts, assumptions, approval history
+GET  /api/decisions/<id>/why/explain  the same record explained in plain English by Google Gemini
 GET  /api/decisions/<id>/timeline   one chronological list of everything that happened to the decision
 POST /api/decisions/<id>/implement  mark an approved decision as implemented
 POST /api/decisions/<id>/meetings   add a meeting transcript (pasted text or a .txt file)
@@ -15,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
 
-from .. import activity
+from .. import activity, why_ai
 from ..auth import login_required, roles_required
 from ..db import get_db
 from .graph_routes import parse_object_id, serialize_doc
@@ -130,6 +131,42 @@ def approvals_section(decision, logs):
             'current_steps': steps, 'note': note}
 
 
+def collect_why(db, oid, decision):
+    """Everything recorded about why the decision was made."""
+    logs = load_logs(db, oid)
+    evidence = [{
+        '_id': str(e['_id']), 'title': e.get('title'), 'description': e.get('description'),
+        'type': e.get('type'), 'source': e.get('source'), 'original_filename': e.get('original_filename'),
+        'created_at': iso(e.get('created_at')), 'relevance': (e.get('relevance') or {}),
+        'has_file': bool(e.get('stored_filename')),
+        'download_url': f"/api/evidence/{e['_id']}/file" if e.get('stored_filename') else None,
+        'sample': bool(e.get('_seeded')),
+    } for e in db.evidence.find({'decision_id': oid}).sort('created_at', 1)]
+    meetings = [{
+        '_id': str(m['_id']), 'title': m.get('title'), 'meeting_date': iso(m.get('meeting_date')),
+        'attendees': m.get('attendees', []), 'transcript': m.get('transcript', ''),
+        'source': m.get('source') or ('Sample data' if m.get('_seeded_meeting') else 'Recorded transcript'),
+        'added_by': m.get('created_by_name'), 'created_at': iso(m.get('created_at')),
+        'sample': bool(m.get('_seeded_meeting')),
+    } for m in db.meetings.find({'decision_id': oid}).sort('meeting_date', 1)]
+    assumptions = [{
+        '_id': str(a['_id']), 'title': a.get('title'), 'description': a.get('description'),
+        'status': a.get('status'), 'review_date': iso(a.get('review_date')),
+        'created_at': iso(a.get('created_at')), 'updated_at': iso(a.get('updated_at')),
+    } for a in db.assumptions.find({'decision_id': oid}).sort('created_at', 1)]
+    return {
+        'decision': decision_summary(decision, g.user),
+        'implemented': {'at': iso(decision.get('implemented_at')), 'by': decision.get('implemented_by_name')}
+        if decision.get('status') == 'implemented' else None,
+        'reasons': reasons_section(decision, logs),
+        'evidence': evidence,
+        'meetings': meetings,
+        'assumptions': assumptions,
+        'approvals': approvals_section(decision, logs),
+        'history_recorded': bool(logs),
+    }
+
+
 @provenance_bp.route('/decisions/<decision_id>/why', methods=['GET'])
 @login_required
 def why(decision_id):
@@ -137,42 +174,34 @@ def why(decision_id):
     if error:
         return error
     try:
-        db = get_db()
-        logs = load_logs(db, oid)
-        evidence = [{
-            '_id': str(e['_id']), 'title': e.get('title'), 'description': e.get('description'),
-            'type': e.get('type'), 'source': e.get('source'), 'original_filename': e.get('original_filename'),
-            'created_at': iso(e.get('created_at')), 'relevance': (e.get('relevance') or {}),
-            'has_file': bool(e.get('stored_filename')),
-            'download_url': f"/api/evidence/{e['_id']}/file" if e.get('stored_filename') else None,
-            'sample': bool(e.get('_seeded')),
-        } for e in db.evidence.find({'decision_id': oid}).sort('created_at', 1)]
-        meetings = [{
-            '_id': str(m['_id']), 'title': m.get('title'), 'meeting_date': iso(m.get('meeting_date')),
-            'attendees': m.get('attendees', []), 'transcript': m.get('transcript', ''),
-            'source': m.get('source') or ('Sample data' if m.get('_seeded_meeting') else 'Recorded transcript'),
-            'added_by': m.get('created_by_name'), 'created_at': iso(m.get('created_at')),
-            'sample': bool(m.get('_seeded_meeting')),
-        } for m in db.meetings.find({'decision_id': oid}).sort('meeting_date', 1)]
-        assumptions = [{
-            '_id': str(a['_id']), 'title': a.get('title'), 'description': a.get('description'),
-            'status': a.get('status'), 'review_date': iso(a.get('review_date')),
-            'created_at': iso(a.get('created_at')), 'updated_at': iso(a.get('updated_at')),
-        } for a in db.assumptions.find({'decision_id': oid}).sort('created_at', 1)]
-        return jsonify({
-            'decision': decision_summary(decision, g.user),
-            'implemented': {'at': iso(decision.get('implemented_at')), 'by': decision.get('implemented_by_name')}
-            if decision.get('status') == 'implemented' else None,
-            'reasons': reasons_section(decision, logs),
-            'evidence': evidence,
-            'meetings': meetings,
-            'assumptions': assumptions,
-            'approvals': approvals_section(decision, logs),
-            'history_recorded': bool(logs),
-        }), 200
+        return jsonify(collect_why(get_db(), oid, decision)), 200
     except Exception:
         activity.logger.exception('why query failed')
         return jsonify({'error': 'Could not load the explanation for this decision'}), 500
+
+
+# A GET, like the evidence integrity check, so auditors (read-only) can use it too.
+@provenance_bp.route('/decisions/<decision_id>/why/explain', methods=['GET'])
+@login_required
+def explain_why(decision_id):
+    oid, decision, error = find_decision(decision_id)
+    if error:
+        return error
+    try:
+        data = collect_why(get_db(), oid, decision)
+        record = why_ai.build_record(data['reasons'], data['evidence'], data['meetings'],
+                                     data['assumptions'], data['approvals'])
+        return jsonify(why_ai.explain(record)), 200
+    except why_ai.ExplainError as exc:
+        activity.logger.warning('AI explanation failed for decision %s: %s', oid, exc)
+        if exc.code == 'not_configured':
+            return jsonify({'error': 'The AI explanation is not set up: add GEMINI_API_KEY to backend/.env '
+                                     'and restart the app.', 'code': exc.code}), 503
+        return jsonify({'error': 'Gemini could not write an explanation right now. Please try again.',
+                        'code': exc.code}), 502
+    except Exception:
+        activity.logger.exception('why explanation failed')
+        return jsonify({'error': 'Could not explain this decision'}), 500
 
 
 # ---------- Timeline ----------
