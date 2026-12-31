@@ -30,6 +30,13 @@
       <div id="action-error" role="alert" hidden></div>
     </section>
 
+    <section class="card" id="ai-card" hidden style="margin-bottom: 20px">
+      <div class="card-head"><h2><i class="ti ti-sparkles" aria-hidden="true"></i> Plain-English explanation</h2></div>
+      <p class="hint">Written by Google Gemini from this decision's record. Clicking the button sends the record's text to Google. Check it against the details below.</p>
+      <div id="ai-result" aria-live="polite"></div>
+      <button class="btn" type="button" id="ai-btn"><i class="ti ti-sparkles" aria-hidden="true"></i> Explain with AI</button>
+    </section>
+
     <div id="content">
       <section class="card"><div class="empty big"><i class="ti ti-help-circle" aria-hidden="true"></i><p>Choose a decision to see why it was made.</p></div></section>
     </div>
@@ -76,6 +83,7 @@
 
     document.getElementById('decision-select').addEventListener('change', e => choose(e.target.value));
     document.getElementById('implement-btn').addEventListener('click', implement);
+    document.getElementById('ai-btn').addEventListener('click', explainWithAi);
     updateNav(null);
     loadDecisionList();
 
@@ -171,8 +179,31 @@
       return html || '<div class="empty">No approval information.</div>';
     }
 
+    function resetAi() {
+      document.getElementById('ai-card').hidden = true;
+      document.getElementById('ai-result').innerHTML = '';
+      document.getElementById('ai-btn').disabled = false;
+    }
+
+    async function explainWithAi() {
+      const id = current;
+      const out = document.getElementById('ai-result');
+      const btn = document.getElementById('ai-btn');
+      btn.disabled = true;
+      out.innerHTML = DPA.loading;
+      const { ok, body } = await api(`/decisions/${id}/why/explain`);
+      if (current !== id) return;   // user picked another decision meanwhile
+      btn.disabled = false;
+      if (!ok) { out.innerHTML = `<p class="notice">${esc(body.error || 'Could not explain this decision')}</p>`; return; }
+      const points = (title, list) => list.length
+        ? `<h3>${title}</h3><ul>${list.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : '';
+      out.innerHTML = `<p class="lede">${esc(body.summary)}</p>` +
+        points('Key reasons', body.key_reasons) + points('Watch-outs', body.watch_outs);
+    }
+
     function render(d) {
       showSummary(d.decision);
+      document.getElementById('ai-card').hidden = false;
       document.getElementById('content').innerHTML =
         (d.history_recorded ? '' : '<p class="notice">Detailed history was not recorded for this decision before activity logging was added. Sections show the information that is on record.</p>') +
         '<div class="grid-side"><div class="stack">' +
@@ -209,6 +240,7 @@
       DPA.decisionChanged(current);
       document.getElementById('action-error').hidden = true;
       document.getElementById('implement-btn').hidden = true;
+      resetAi();
       const content = document.getElementById('content');
       if (!current) {
         document.getElementById('selected-summary').innerHTML = '';
