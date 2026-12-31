@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Not logged in? Go to the login page first.
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>All decisions — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+
+<body>
+  <script src="/assets/app.js"></script>
+
+  <main class="page" id="page">
+    <div class="page-head">
+      <div><h1>All decisions</h1><p id="count" aria-live="polite">Loading decisions…</p></div>
+      <div class="page-actions" id="create" hidden><a class="btn primary" href="/intake#new"><i class="ti ti-plus" aria-hidden="true"></i> Create decision</a></div>
+    </div>
+
+    <div class="list-tools">
+      <input type="search" id="find" placeholder="Filter by title, description or proposer" aria-label="Filter decisions" autocomplete="off">
+      <select id="importance" aria-label="Importance">
+        <option value="">Any importance</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+      </select>
+      <select id="sort" aria-label="Sort by">
+        <option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="date">Decision date</option><option value="title">Title A to Z</option><option value="importance">Most important</option>
+      </select>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Status" style="margin-bottom: 20px"></div>
+
+    <div class="cards" id="cards"><span class="skeleton tall"></span><span class="skeleton tall"></span><span class="skeleton tall"></span></div>
+    <div class="row-btns" style="justify-content: center; margin-top: 26px"><button class="btn" type="button" id="more" hidden>Show more</button></div>
+  </main>
+
+  <script>
+    const { STATUS, esc } = DPA;
+    const $ = (id) => document.getElementById(id);
+    const PAGE = 12;
+    const RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+    let list = [], shown = PAGE;
+    let status = new URLSearchParams(location.search).get('status') || '';
+
+    const SORT = {
+      newest: (a, b) => (b.created_at || '').localeCompare(a.created_at || ''),
+      oldest: (a, b) => (a.created_at || '').localeCompare(b.created_at || ''),
+      date: (a, b) => (b.decision_date || '').localeCompare(a.decision_date || ''),
+      title: (a, b) => a.title.localeCompare(b.title),
+      importance: (a, b) => (RANK[a.importance] ?? 9) - (RANK[b.importance] ?? 9),
+    };
+
+    function render() {
+      const words = $('find').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const level = $('importance').value;
+      const base = list.filter((d) => {
+        const text = `${d.title} ${d.description || ''} ${d.proposed_by || ''}`.toLowerCase();
+        return words.every((w) => text.includes(w)) && (!level || d.importance === level);
+      });
+      const found = base.filter((d) => !status || (d.status || 'draft') === status).sort(SORT[$('sort').value]);
+
+      const present = [...Object.keys(STATUS), status].filter((s, i, all) => s && all.indexOf(s) === i && (s === status || list.some((d) => (d.status || 'draft') === s)));
+      $('filters').innerHTML = [['', 'All', base.length], ...present.map((s) => [s, (STATUS[s] || [DPA.label(s)])[0], base.filter((d) => (d.status || 'draft') === s).length])]
+        .map(([s, name, n]) => `<button class="chip" type="button" data-status="${esc(s)}" aria-pressed="${s === status}">${esc(name)} (${n})</button>`).join('');
+
+      $('count').textContent = `${found.length} of ${list.length} decision${list.length === 1 ? '' : 's'}`;
+      $('cards').innerHTML = found.length ? found.slice(0, shown).map(DPA.decisionCard).join('')
+        : `<div class="card wide">${list.length ? DPA.empty('ti-filter-off', 'No decisions match these filters.', '<button class="btn" type="button" id="clear">Clear filters</button>')
+          : DPA.empty('ti-file-plus', 'No decisions yet. The first one you create will show up here.')}</div>`;
+      $('more').hidden = found.length <= shown;
+      DPA.watchCards($('cards'));
+    }
+
+    function change() { shown = PAGE; render(); }
+    $('find').addEventListener('input', change);
+    $('importance').addEventListener('change', change);
+    $('sort').addEventListener('change', change);
+    $('more').addEventListener('click', () => { shown += PAGE; render(); });
+    $('filters').addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-status]');
+      if (!chip) return;
+      status = chip.dataset.status;
+      history.replaceState(null, '', status ? `?status=${encodeURIComponent(status)}` : location.pathname);
+      change();
+      document.querySelector(`#filters [data-status="${CSS.escape(status)}"]`).focus();
+    });
+    $('cards').addEventListener('click', (e) => {
+      if (e.target.id !== 'clear') return;
+      $('find').value = $('importance').value = status = '';
+      history.replaceState(null, '', location.pathname);
+      change();
+    });
+
+    (async () => {
+      $('create').hidden = !DPA.canCreate;
+      const res = await DPA.decisions();
+      if (!res.ok) { $('count').textContent = ''; $('cards').innerHTML = `<div class="card wide">${DPA.empty('ti-alert-circle', esc(res.error))}</div>`; return; }
+      list = res.list;
+      render();
+    })();
+  </script>
+</body>
+
+</html>

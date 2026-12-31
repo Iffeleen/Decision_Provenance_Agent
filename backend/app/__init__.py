@@ -85,7 +85,7 @@ def create_app():
     @app.before_request
     def require_login():
         """Eshika RBAC: every page and API call needs a login, and auditors can only read."""
-        if request.path in open_paths or request.method == 'OPTIONS':
+        if request.path in open_paths or request.path.startswith('/assets/') or request.method == 'OPTIONS':
             return None
         user = current_user()
         if user is None:
@@ -170,9 +170,16 @@ def create_app():
     def serve_meetings():
         return send_from_directory(frontend_dir, 'meetings.html')
 
+    # Shared design system (CSS, JS, font) used by every page, including the login page
+    @app.route('/assets/<path:filename>')
+    def serve_assets(filename):
+        return send_from_directory(os.path.join(frontend_dir, 'assets'), filename)
+
     # Sifat: pages for review and monitoring, alerts, follow-up log
+    # UI redesign: all decisions as cards, and one decision with everything about it
     for path, page in (('/review', 'review.html'), ('/alerts', 'alerts.html'),
-                       ('/followup', 'followup.html')):
+                       ('/followup', 'followup.html'),
+                       ('/decisions', 'decisions.html'), ('/decision', 'decision.html')):
         app.add_url_rule(path, f'serve_{page.split(".")[0].replace("-", "_")}',
                          lambda page=page: send_from_directory(frontend_dir, page))
 

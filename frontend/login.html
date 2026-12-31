@@ -1,92 +1,68 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Employee login — Decision Provenance Agent</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
-  <style>
-    :root {
-      --bg: #e4e8ee;
-      --text: #2b3546;
-      --muted: #566173;
-      --accent: #2f5a99;
-      --error: #a62d39;
-      --raised: 9px 9px 18px #c3c9d2, -9px -9px 18px #ffffff;
-      --raised-sm: 4px 4px 8px #c3c9d2, -4px -4px 8px #ffffff;
-      --inset: inset 4px 4px 8px #c3c9d2, inset -4px -4px 8px #ffffff;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
-      background: var(--bg); color: var(--text);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px;
-    }
-    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-    .card { width: 100%; max-width: 400px; padding: 36px 32px; border-radius: 24px; box-shadow: var(--raised); }
-    .logo { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 50%; display: grid; place-items: center; box-shadow: var(--raised-sm); color: var(--accent); font-size: 30px; }
-    h1 { font-size: 20px; font-weight: 600; text-align: center; margin: 0; }
-    .sub { text-align: center; color: var(--muted); margin: 6px 0 28px; }
-    label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
-    .field { margin-bottom: 18px; }
-    .input-wrap { position: relative; display: flex; align-items: center; }
-    .input-wrap > i { position: absolute; left: 14px; color: var(--muted); font-size: 18px; pointer-events: none; }
-    input {
-      width: 100%; border: none; border-radius: 12px; padding: 12px 44px; background: var(--bg);
-      box-shadow: var(--inset); color: var(--text); font: inherit;
-    }
-    .toggle { position: absolute; right: 8px; border: none; background: none; color: var(--muted); font-size: 18px; padding: 6px; cursor: pointer; border-radius: 8px; }
-    .error { display: block; color: var(--error); font-size: 13px; margin-top: 5px; }
-    .btn {
-      width: 100%; margin-top: 6px; border: none; border-radius: 14px; padding: 13px; background: var(--bg);
-      box-shadow: var(--raised-sm); color: var(--accent); font: inherit; font-weight: 600; cursor: pointer;
-      display: flex; justify-content: center; align-items: center; gap: 8px;
-    }
-    .btn:active { box-shadow: var(--inset); }
-    .btn:disabled { opacity: .6; cursor: wait; }
-    [hidden] { display: none !important; }
-    .server-error { color: var(--error); font-size: 14px; text-align: center; min-height: 20px; margin: 12px 0 0; }
-    .switch { text-align: center; margin: 18px 0 0; color: var(--muted); font-size: 14px; }
-    .switch button { border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; padding: 2px 4px; }
-  </style>
+  <link rel="stylesheet" href="/assets/app.css">
 </head>
-<body>
-  <main class="card">
-    <div class="logo"><i class="ti ti-briefcase" aria-hidden="true"></i></div>
-    <h1>Decision Provenance Agent</h1>
-    <p class="sub" id="subtitle">Employee sign in</p>
 
-    <form id="login-form" novalidate>
-      <div class="field" id="name-field" hidden>
-        <label for="name">Full name</label>
-        <div class="input-wrap">
-          <i class="ti ti-user" aria-hidden="true"></i>
-          <input type="text" id="name" autocomplete="name" placeholder="Nusrat Jamal Eshika" maxlength="100">
-        </div>
-        <small class="error" id="name-error" aria-live="polite"></small>
+<body>
+  <div class="auth">
+    <aside class="auth-side">
+      <div class="brand"><svg width="38" height="38" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#14735c" /><path d="M12 17 22 10.5M12 17l10 6.5" stroke="#78d9bd" stroke-width="2" /><circle cx="11.5" cy="17" r="4" fill="#fff" /><circle cx="23" cy="10" r="3" fill="#78d9bd" /><circle cx="23" cy="24" r="3" fill="#78d9bd" /></svg> Decision Provenance Agent</div>
+      <svg class="art" viewBox="0 0 520 300" fill="none" aria-hidden="true">
+        <path d="M260 150C180 150 190 62 118 62M260 150c-80 0-70 88-142 88M260 150c80 0 70-88 142-88M260 150c80 0 70 88 142 88" stroke="#14735c" stroke-width="2.5" stroke-dasharray="6 7" />
+        <g fill="#fff"><rect x="26" y="26" width="150" height="72" rx="18" /><rect x="26" y="202" width="150" height="72" rx="18" /><rect x="344" y="26" width="150" height="72" rx="18" /><rect x="344" y="202" width="150" height="72" rx="18" /></g>
+        <g fill="#e3f5ee"><circle cx="58" cy="62" r="17" /><circle cx="58" cy="238" r="17" /><circle cx="376" cy="62" r="17" /><circle cx="376" cy="238" r="17" /></g>
+        <g stroke="#14735c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M52 54h8l5 5v11H52zM51 238a7 7 0 1 1 11 5.500v3h-8v-3a7 7 0 0 1-3-5.500M376 53l9 16h-18zM376 60v4M369 238l5 5 9-10" /></g>
+        <g stroke="#a9d8c7" stroke-width="7" stroke-linecap="round"><path d="M90 53h62M90 71h40M90 229h62M90 247h34M408 53h62M408 71h30M408 229h62M408 247h44" /></g>
+        <rect x="196" y="108" width="128" height="84" rx="22" fill="#14735c" /><path d="m241 150 13 13 25-27" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div>
+        <h2>Know why every decision was made</h2>
+        <p>Decisions, evidence, assumptions, risks and approvals, connected in one place.</p>
       </div>
-      <div class="field">
-        <label for="email">Work email</label>
-        <div class="input-wrap">
-          <i class="ti ti-mail" aria-hidden="true"></i>
-          <input type="email" id="email" autocomplete="username" placeholder="name@company.com" required>
-        </div>
-        <small class="error" id="email-error" aria-live="polite"></small>
+    </aside>
+    <main class="auth-main">
+      <div class="auth-card">
+        <h1>Decision Provenance Agent</h1>
+        <p class="sub" id="subtitle">Employee sign in</p>
+        <form id="login-form" novalidate>
+          <div class="field" id="name-field" hidden>
+            <label for="name">Full name</label>
+            <div class="input-wrap">
+              <i class="ti ti-user" aria-hidden="true"></i>
+              <input type="text" id="name" autocomplete="name" placeholder="Nusrat Jamal Eshika" maxlength="100">
+            </div>
+            <small class="error" id="name-error" aria-live="polite"></small>
+          </div>
+          <div class="field">
+            <label for="email">Work email</label>
+            <div class="input-wrap">
+              <i class="ti ti-mail" aria-hidden="true"></i>
+              <input type="email" id="email" autocomplete="username" placeholder="name@company.com" required>
+            </div>
+            <small class="error" id="email-error" aria-live="polite"></small>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="input-wrap">
+              <i class="ti ti-lock" aria-hidden="true"></i>
+              <input type="password" id="password" autocomplete="current-password" required>
+              <button class="toggle" type="button" id="toggle" aria-label="Show password"><i class="ti ti-eye" aria-hidden="true"></i></button>
+            </div>
+            <small class="error" id="password-error" aria-live="polite"></small>
+          </div>
+          <button class="btn primary" type="submit" id="submit-btn"><i class="ti ti-login-2" aria-hidden="true"></i> <span id="submit-label">Sign in</span></button>
+          <p class="server-error" id="server-error" role="alert"></p>
+        </form>
+        <p class="switch"><span id="switch-text">New here?</span> <button type="button" id="switch-btn">Create an account</button></p>
       </div>
-      <div class="field">
-        <label for="password">Password</label>
-        <div class="input-wrap">
-          <i class="ti ti-lock" aria-hidden="true"></i>
-          <input type="password" id="password" autocomplete="current-password" required>
-          <button class="toggle" type="button" id="toggle" aria-label="Show password"><i class="ti ti-eye" aria-hidden="true"></i></button>
-        </div>
-        <small class="error" id="password-error" aria-live="polite"></small>
-      </div>
-      <button class="btn" type="submit" id="submit-btn"><i class="ti ti-login-2" aria-hidden="true"></i> <span id="submit-label">Sign in</span></button>
-      <p class="server-error" id="server-error" role="alert"></p>
-    </form>
-    <p class="switch"><span id="switch-text">New here?</span> <button type="button" id="switch-btn">Create an account</button></p>
-  </main>
+    </main>
+  </div>
 
   <script>
     // Eshika RBAC: real login. The server checks the password and sets a signed login cookie.
@@ -144,4 +120,5 @@
     });
   </script>
 </body>
+
 </html>

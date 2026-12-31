@@ -2,715 +2,309 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>
-        // Not logged in? Go to the login page first.
-        if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
-    </script>
-    <title>Approval Chain — Decision Provenance Agent</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
-    <style>
-        [hidden] {
-            display: none !important;
-        }
-
-        :root {
-            --bg: #e4e8ee;
-            --shadow-dark: #c3c9d2;
-            --shadow-light: #ffffff;
-            --text: #2b3546;
-            --muted: #566173;
-            --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
-            --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
-            --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
-            --ok: #246e42;
-            --warn: #8a5d06;
-            --err: #a62d39;
-            --tab-1: #8a5d06;
-            --tab-2: #2f5a99;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            font-size: 15px;
-            line-height: 1.5;
-        }
-
-        :focus-visible {
-            outline: 2px solid var(--tab-2);
-            outline-offset: 3px;
-        }
-
-        header {
-            max-width: 1180px;
-            margin: 0 auto;
-            padding: 28px 24px 8px;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-
-        header h1 {
-            font-size: 22px;
-            font-weight: 600;
-            margin: 0;
-            flex: 1;
-        }
-
-        .back {
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 14px;
-            border-radius: 12px;
-            box-shadow: var(--raised-sm);
-            color: var(--muted);
-        }
-
-        .picker {
-            max-width: 1180px;
-            margin: 16px auto 0;
-            padding: 0 24px;
-        }
-
-        .picker-inner {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 14px;
-            padding: 16px 20px;
-            border-radius: 18px;
-            box-shadow: var(--raised);
-        }
-
-        .picker label {
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .picker select {
-            flex: 1;
-            min-width: 220px;
-        }
-
-        main {
-            max-width: 1180px;
-            margin: 0 auto;
-            padding: 24px;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 28px;
-            align-items: start;
-        }
-
-        @media (max-width: 900px) {
-            main {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .card {
-            position: relative;
-            border-radius: 20px;
-            box-shadow: var(--raised);
-            padding: 24px 76px 24px 24px;
-        }
-
-        .tab {
-            position: absolute;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            width: 52px;
-            border-radius: 0 20px 20px 0;
-            display: flex;
-            justify-content: center;
-            padding-top: 16px;
-            color: #fff;
-            font-size: 18px;
-            font-weight: 600;
-        }
-
-        .card-head {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 4px;
-        }
-
-        .card-icon {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            box-shadow: var(--raised-sm);
-            font-size: 22px;
-        }
-
-        .card h2 {
-            font-size: 17px;
-            font-weight: 600;
-            margin: 0;
-        }
-
-        .card .hint {
-            color: var(--muted);
-            margin: 0 0 18px;
-            font-size: 14px;
-        }
-
-        .field {
-            margin-bottom: 14px;
-        }
-
-        .field>label {
-            display: block;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--muted);
-            margin-bottom: 6px;
-        }
-
-        input[type=text],
-        input[type=date],
-        textarea,
-        select {
-            width: 100%;
-            border: none;
-            border-radius: 12px;
-            padding: 11px 14px;
-            background: var(--bg);
-            box-shadow: var(--inset);
-            color: var(--text);
-            font: inherit;
-        }
-
-        textarea {
-            resize: vertical;
-            min-height: 76px;
-        }
-
-        .btn {
-            border: none;
-            border-radius: 14px;
-            padding: 11px 20px;
-            background: var(--bg);
-            box-shadow: var(--raised-sm);
-            color: var(--tab-1);
-            font: inherit;
-            font-weight: 600;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn:active {
-            box-shadow: var(--inset);
-        }
-
-        .btn:disabled {
-            opacity: .5;
-            cursor: not-allowed;
-        }
-
-        .msg {
-            margin-top: 12px;
-            font-size: 14px;
-            min-height: 20px;
-        }
-
-        .msg.ok {
-            color: var(--ok);
-        }
-
-        .msg.err {
-            color: var(--err);
-        }
-
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--c);
-            box-shadow: var(--inset);
-        }
-
-        .list {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-            display: grid;
-            gap: 12px;
-        }
-
-        .item {
-            padding: 12px 14px;
-            border-radius: 14px;
-            box-shadow: var(--raised-sm);
-        }
-
-        .item .title {
-            font-weight: 600;
-            overflow-wrap: anywhere;
-        }
-
-        .item .desc {
-            color: var(--muted);
-            font-size: 14px;
-            margin: 4px 0 0;
-            overflow-wrap: anywhere;
-        }
-
-        .item .meta {
-            font-size: 13px;
-            color: var(--muted);
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-            margin-top: 8px;
-        }
-
-        .empty {
-            color: var(--muted);
-            font-size: 14px;
-        }
-
-        .actions {
-            display: flex;
-            gap: 8px;
-            margin-left: auto;
-        }
-
-        .btn.small {
-            padding: 6px 10px;
-            border-radius: 10px;
-            font-size: 13px;
-            color: var(--muted);
-        }
-
-        .btn.small.danger {
-            color: var(--err);
-        }
-
-        .btn.plain {
-            color: var(--muted);
-        }
-
-        .btn.ok {
-            color: var(--ok);
-        }
-
-        .btn.danger {
-            color: var(--err);
-        }
-
-        .btn.blue {
-            color: var(--tab-2);
-        }
-
-        .row-btns {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 6px;
-        }
-
-        .section-title {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--muted);
-            margin: 18px 0 8px;
-        }
-
-        .check-list {
-            list-style: none;
-            margin: 0 0 12px;
-            padding: 0;
-            display: grid;
-            gap: 8px;
-        }
-
-        .check-list label {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 8px 12px;
-            border-radius: 12px;
-            box-shadow: var(--raised-sm);
-            cursor: pointer;
-        }
-
-        .check-list .num {
-            margin-left: auto;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--tab-2);
-        }
-
-        .note {
-            padding: 10px 14px;
-            border-radius: 12px;
-            box-shadow: var(--inset);
-            font-size: 14px;
-            color: var(--muted);
-            overflow-wrap: anywhere;
-        }
-
-        .step-no {
-            width: 28px;
-            height: 28px;
-            border-radius: 50%;
-            display: inline-grid;
-            place-items: center;
-            box-shadow: var(--raised-sm);
-            font-size: 13px;
-            font-weight: 600;
-            flex: none;
-        }
-
-        .item .head {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Not logged in? Go to the login page first.
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>Approvals — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="/assets/app.css">
 </head>
 
 <body>
+  <script src="/assets/app.js"></script>
 
-    <header>
-        <h1>Approval chain</h1>
-        <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
-    </header>
+  <main class="page" id="page">
+    <div class="page-head">
+      <div><h1>Approvals</h1><p>Send a decision to its approvers, review the ones waiting for you, and see who signed off and why.</p></div>
+    </div>
 
-    <section class="picker" aria-label="Choose a decision">
-        <div class="picker-inner">
-            <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> <span
-                    id="list-name">Decision</span></label>
-            <select id="decision-select">
-                <option value="">Loading…</option>
-            </select>
-            <a class="back" href="/intake" id="new-link" hidden><i class="ti ti-plus" aria-hidden="true"></i> New
-                decision</a>
-        </div>
+    <section class="context" aria-label="Choose a decision">
+      <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> <span id="list-name">Decision</span></label>
+      <select id="decision-select"><option value="">Loading…</option></select>
+      <a class="btn small" href="/intake#new" id="new-link" hidden><i class="ti ti-plus" aria-hidden="true"></i> New decision</a>
     </section>
 
-    <main>
+    <div class="cards" id="pick"><span class="skeleton tall"></span><span class="skeleton tall"></span></div>
+
+    <div id="work" hidden>
+      <div class="card-head" style="margin-bottom: 18px"><h2 id="dec-title" style="font-size: 20px"></h2><div class="meta" style="margin: 0" id="chain-hint"></div></div>
+      <div class="msg" id="msg" role="status" style="margin: 0 0 18px"></div>
+      <div class="tabs" role="tablist" aria-label="Approval sections">
+        <button role="tab" type="button" data-tab="chain"><i class="ti ti-shield-check" aria-hidden="true"></i> Approval</button>
+        <button role="tab" type="button" data-tab="signoffs"><i class="ti ti-signature" aria-hidden="true"></i> Sign-off log</button>
+      </div>
+
+      <div class="grid-2" data-panel="chain">
         <!-- 1. What you can do with this decision -->
         <section class="card" aria-labelledby="action-title">
-            <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
-            <div class="card-head">
-                <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-hand-click" aria-hidden="true"></i>
-                </div>
-                <h2 id="action-title">Your action</h2>
+          <div class="card-head"><h2 id="action-title">Your action</h2></div>
+          <p class="hint" id="action-hint">Choose a decision first.</p>
+
+          <!-- Proposer: edit (only after changes are requested) -->
+          <form id="edit-form" hidden novalidate style="margin-bottom: 24px">
+            <div class="field"><label for="title">Title</label><input type="text" id="title" maxlength="200"></div>
+            <div class="field"><label for="description">Description</label><textarea id="description" maxlength="2000"></textarea></div>
+            <div class="field"><label for="purpose">Purpose</label><textarea id="purpose" maxlength="2000"></textarea></div>
+            <button class="btn" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save changes</button>
+          </form>
+
+          <!-- Proposer: pick approvers and submit -->
+          <div id="owner-box" hidden>
+            <h3 class="section-title" style="margin-top: 0">Approvers, in the order they will review</h3>
+            <ul class="check-list" id="approver-list"></ul>
+            <!-- Nusrat Module 2 extra: readiness gate (the server checks the same rules on submit) -->
+            <h3 class="section-title">Ready to submit?</h3>
+            <ul class="check-list" id="ready-list"></ul>
+            <div class="row-btns">
+              <button class="btn" type="button" id="save-approvers"><i class="ti ti-users" aria-hidden="true"></i> Save approvers</button>
+              <button class="btn primary" type="button" id="submit-btn"><i class="ti ti-send" aria-hidden="true"></i> Submit for approval</button>
             </div>
-            <p class="hint" id="action-hint">Choose a decision first.</p>
+          </div>
 
-            <!-- Proposer: edit (only after changes are requested) -->
-            <form id="edit-form" hidden novalidate>
-                <div class="field">
-                    <label for="title">Title</label>
-                    <input type="text" id="title" maxlength="200">
-                </div>
-                <div class="field">
-                    <label for="description">Description</label>
-                    <textarea id="description" maxlength="2000"></textarea>
-                </div>
-                <div class="field">
-                    <label for="purpose">Purpose</label>
-                    <textarea id="purpose" maxlength="2000"></textarea>
-                </div>
-                <button class="btn" type="submit"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save
-                    changes</button>
-            </form>
-
-            <!-- Proposer: pick approvers and submit -->
-            <div id="owner-box" hidden>
-                <p class="section-title">Approvers, in the order they will review</p>
-                <ul class="check-list" id="approver-list"></ul>
-                <!-- Nusrat Module 2 extra: readiness gate (the server checks the same rules on submit) -->
-                <p class="section-title">Ready to submit?</p>
-                <ul class="check-list" id="ready-list"></ul>
-                <div class="row-btns">
-                    <button class="btn blue" type="button" id="save-approvers"><i class="ti ti-users"
-                            aria-hidden="true"></i> Save approvers</button>
-                    <button class="btn ok" type="button" id="submit-btn"><i class="ti ti-send" aria-hidden="true"></i>
-                        Submit for approval</button>
-                </div>
+          <!-- Approver: review -->
+          <div id="review-box" hidden>
+            <!-- Nusrat Module 3 extra: approve with eyes open -->
+            <div id="ack-box" hidden>
+              <p class="notice warn"><i class="ti ti-alert-triangle" aria-hidden="true"></i> This decision has High-severity risks. Tick each one to confirm you read it. You can't approve without this.</p>
+              <ul class="check-list" id="ack-list" style="margin-bottom: 18px"></ul>
             </div>
-
-            <!-- Approver: review -->
-            <div id="review-box" hidden>
-                <!-- Nusrat Module 3 extra: approve with eyes open -->
-                <div id="ack-box" hidden>
-                    <p class="section-title">Tick each High-severity risk to confirm you read it (needed to approve)</p>
-                    <ul class="check-list" id="ack-list"></ul>
-                </div>
-                <div class="field">
-                    <label for="comment">Comment (needed to reject or request changes)</label>
-                    <textarea id="comment" maxlength="2000" placeholder="What should change, or why?"></textarea>
-                </div>
-                <div class="row-btns">
-                    <button class="btn ok" type="button" data-action="approve"><i class="ti ti-check"
-                            aria-hidden="true"></i> Approve</button>
-                    <button class="btn blue" type="button" data-action="request_changes"><i class="ti ti-pencil"
-                            aria-hidden="true"></i> Request changes</button>
-                    <button class="btn danger" type="button" data-action="reject"><i class="ti ti-x"
-                            aria-hidden="true"></i> Reject</button>
-                </div>
+            <div class="field">
+              <label for="comment">Comment <small>(needed to reject or request changes)</small></label>
+              <textarea id="comment" maxlength="2000" placeholder="What should change, or why?"></textarea>
             </div>
-
-            <div class="msg" id="msg" role="status"></div>
+            <div class="row-btns">
+              <button class="btn primary" type="button" data-action="approve"><i class="ti ti-check" aria-hidden="true"></i> Approve</button>
+              <button class="btn" type="button" data-action="request_changes"><i class="ti ti-pencil" aria-hidden="true"></i> Request changes</button>
+              <button class="btn danger" type="button" data-action="reject"><i class="ti ti-x" aria-hidden="true"></i> Reject</button>
+            </div>
+          </div>
         </section>
 
         <!-- 2. The chain and its status -->
         <section class="card" aria-labelledby="chain-title">
-            <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
-            <div class="card-head">
-                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-list-numbers" aria-hidden="true"></i>
-                </div>
-                <h2 id="chain-title">Approval status</h2>
-            </div>
-            <p class="hint" id="chain-hint">Choose a decision to see who has approved it.</p>
-            <ul class="list" id="step-list"></ul>
+          <div class="card-head" style="margin-bottom: 18px"><h2 id="chain-title">Approval progress</h2></div>
+          <div id="step-list"></div>
         </section>
-        <!-- 3. Eshika Module 3: sign-off log (read-only history of every review) -->
-        <section class="card" aria-labelledby="log-title" style="grid-column: 1 / -1">
-            <div class="tab" style="background: var(--ok)" aria-hidden="true">3</div>
-            <div class="card-head">
-                <div class="card-icon" style="color: var(--ok)"><i class="ti ti-signature" aria-hidden="true"></i></div>
-                <h2 id="log-title">Sign-off log</h2>
-            </div>
-            <p class="hint" id="log-hint">Choose a decision to see every sign-off.</p>
-            <ul class="list" id="log-list"></ul>
-        </section>
-    </main>
+      </div>
 
-    <script>
-        const API = '/api';  // same server that serves this page
-        const me = JSON.parse(sessionStorage.getItem('dpa_user') || '{}');  // only for showing; the server checks everything
-        const $ = (id) => document.getElementById(id);
-        const STATUS_COLOR = {
-            draft: 'var(--muted)', pending: 'var(--warn)', approved: 'var(--ok)',
-            rejected: 'var(--err)', changes_requested: 'var(--tab-2)', in_progress: 'var(--tab-2)'
-        };
-        // Which list each role sees in the picker
-        const LISTS = {
-            proposer: ['/approvals/mine', 'My decisions'], admin: ['/approvals/all', 'All decisions'],
-            approver: ['/approvals/inbox', 'Waiting for me'], auditor: ['/approvals/all', 'All decisions']
-        };
-        let decision = null;   // the chosen decision
-        let approvers = [];    // everyone with the approver role
-        let picked = [];       // approver ids, in order
+      <!-- 3. Eshika Module 3: sign-off log (read-only history of every review) -->
+      <section class="card" aria-labelledby="log-title" data-panel="signoffs">
+        <div class="card-head"><h2 id="log-title">Sign-off log</h2></div>
+        <p class="hint" id="log-hint"></p>
+        <p class="notice bad" id="log-warning" role="alert" hidden><i class="ti ti-alert-triangle" aria-hidden="true"></i> Evidence changed after approval. Compare the flagged files below with the snapshot the approver saw.</p>
+        <ul class="tiles" id="log-list"></ul>
+      </section>
+    </div>
+  </main>
 
-        function esc(value) {
-            return String(value ?? '').replace(/[&<>"']/g, (c) =>
-                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  <script>
+    const { me, esc, api, badge, statusBadge } = DPA;
+    const $ = (id) => document.getElementById(id);
+    // Which list each role sees in the picker
+    const LISTS = {
+        proposer: ['/approvals/mine', 'My decisions'], admin: ['/approvals/all', 'All decisions'],
+        approver: ['/approvals/inbox', 'Waiting for me'], auditor: ['/approvals/all', 'All decisions']
+    };
+    let decision = null;   // the chosen decision
+    let approvers = [];    // everyone with the approver role
+    let picked = [];       // approver ids, in order
+    let mine = [];         // decisions in this person's list
+
+    function setMsg(text, ok) {
+        $('msg').textContent = text;
+        $('msg').className = 'msg ' + (ok ? 'ok' : 'err');
+    }
+
+    async function loadList(keepId) {
+        const [path, name] = LISTS[me.role] || LISTS.auditor;
+        $('list-name').textContent = name;
+        $('new-link').hidden = !['proposer', 'admin'].includes(me.role);
+        const { ok, body } = await api(path);
+        if (!ok) { $('pick').innerHTML = `<div class="wide card">${DPA.empty('ti-alert-circle', esc(body.error || 'Could not load decisions'))}</div>`; return; }
+        mine = body.decisions;
+        $('decision-select').innerHTML = `<option value="">${body.decisions.length ? 'Choose a decision…' : 'Nothing here yet'}</option>` +
+            body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)} (${esc(d.status.replace(/_/g, ' '))})</option>`).join('');
+        if (keepId && body.decisions.some((d) => d._id === keepId)) $('decision-select').value = keepId;
+        showPicks();
+    }
+
+    // Nothing chosen yet: show this person's decisions as cards instead of an empty page
+    function showPicks() {
+        $('pick').hidden = !!decision;
+        $('work').hidden = !decision;
+        const none = me.role === 'approver' ? 'Nothing is waiting for your review.' : 'No decisions here yet.';
+        $('pick').innerHTML = mine.length ? mine.map((d) => {
+            const done = d.approval_steps.filter((s) => s.status === 'approved').length;
+            return `<article class="decision-card">
+      <div class="top">${statusBadge(d.status)}${d.high_risks.length ? badge(`${d.high_risks.length} High risk${d.high_risks.length === 1 ? '' : 's'}`, 'var(--err)', 'ti-alert-triangle') : ''}</div>
+      <h3>${esc(d.title)}</h3>
+      <p class="about">${esc(d.description)}</p>
+      <div class="meta">${d.waiting_for ? `<span><i class="ti ti-hourglass" aria-hidden="true"></i> Waiting for ${esc(d.waiting_for)}</span>` : ''}
+        <span><i class="ti ti-users" aria-hidden="true"></i> ${d.approval_steps.length ? `${done} of ${d.approval_steps.length} approved` : 'No approvers yet'}</span></div>
+      <div class="progress" aria-hidden="true" style="margin-bottom:16px">${d.approval_steps.map((s) => `<span class="${esc(s.status)}"></span>`).join('')}</div>
+      <div class="foot" style="margin-top:auto"><button class="btn small primary" type="button" data-pick="${esc(d._id)}">${me.role === 'approver' ? 'Review' : 'Open'} <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
+    </article>`;
+        }).join('') : `<div class="card wide">${DPA.empty('ti-shield-check', none)}</div>`;
+    }
+
+    function showChain() {
+        if (!decision) return;
+        $('dec-title').textContent = decision.title;
+        $('chain-hint').innerHTML = `${statusBadge(decision.status)}${decision.waiting_for ? `<span>Waiting for <strong>${esc(decision.waiting_for)}</strong></span>` : ''}`;
+        $('step-list').innerHTML = DPA.approvalSteps(decision);
+    }
+
+    function showApprovers() {
+        $('approver-list').innerHTML = approvers.length ? approvers.map((a) => {
+            const n = picked.indexOf(a._id);
+            return `<li><label><input type="checkbox" value="${esc(a._id)}" ${n >= 0 ? 'checked' : ''}> ${esc(a.name)}
+    <span class="num">${n >= 0 ? 'Step ' + (n + 1) : ''}</span></label></li>`;
+        }).join('') : '<li class="empty">No users have the approver role yet. Ask an admin.</li>';
+    }
+
+    // Show only the controls this user may use right now (the server enforces the same rules)
+    function showActions() {
+        const isOwner = decision && decision.created_by === me._id;
+        const editable = decision && ['draft', 'changes_requested'].includes(decision.status);
+        const myTurn = decision && me.role === 'approver' && decision.waiting_for_id === me._id;
+        $('owner-box').hidden = !(isOwner && editable);
+        $('edit-form').hidden = !(isOwner && decision.status === 'changes_requested');
+        $('review-box').hidden = !myTurn;
+
+        let hint = 'Choose a decision first.';
+        if (decision) {
+            if (isOwner && decision.status === 'changes_requested') hint = 'Changes were requested. Edit the decision, then submit it again.';
+            else if (isOwner && editable) hint = 'Tick the approvers in the order they should review, save, then submit.';
+            else if (myTurn) hint = 'It is your turn. Approve it, request changes, or reject it.';
+            else if (decision.status === 'pending') hint = `Waiting for ${decision.waiting_for}. Nothing for you to do.`;
+            else if (['approved', 'rejected'].includes(decision.status)) hint = `This decision is ${decision.status}. It is final.`;
+            else hint = 'You can view this decision, but not change it.';
         }
+        $('action-hint').textContent = hint;
 
-        async function api(path, options = {}) {
-            try {
-                const res = await fetch(API + path, {
-                    ...options,
-                    headers: options.body ? { 'Content-Type': 'application/json' } : {},
-                });
-                if (res.status === 401) { sessionStorage.removeItem('dpa_user'); location.replace('/login'); }
-                const body = await res.json().catch(() => ({}));
-                return { ok: res.ok, body };
-            } catch {
-                return { ok: false, body: { error: 'Cannot reach the server. Is it running?' } };
-            }
+        if (isOwner && editable) {
+            picked = decision.approval_steps.map((s) => s.approver_id);
+            showApprovers();
+            $('title').value = decision.title;
+            $('description').value = decision.description;
+            $('purpose').value = decision.purpose;
         }
+        $('comment').value = '';
+        if (isOwner && editable) showReadiness();
+        $('ack-box').hidden = !(myTurn && decision.high_risks.length);
+        $('ack-list').innerHTML = decision ? decision.high_risks.map((r) =>
+            `<li><label><input type="checkbox" value="${esc(r)}"> ${esc(r)}</label></li>`).join('') : '';
+    }
 
-        function setMsg(text, ok) {
-            $('msg').textContent = text;
-            $('msg').className = 'msg ' + (ok ? 'ok' : 'err');
+    // Nusrat Module 2 extra: show the proposer what is still missing before they can submit
+    async function showReadiness() {
+        const { ok, body } = await api(`/decisions/${decision._id}/readiness`);
+        if (!ok) { $('ready-list').innerHTML = `<li class="empty">${esc(body.error || 'Could not check readiness')}</li>`; return; }
+        const row = (good, text, href) => `<li><div class="line" style="--c:${good ? 'var(--ok)' : 'var(--err)'}">
+          <i class="ti ti-${good ? 'circle-check' : 'circle-x'}" aria-hidden="true"></i><span>${esc(text)}<span class="sr-only">${good ? ' (done)' : ' (missing)'}</span></span>
+          ${!good && href ? `<a class="num" href="${href}">Fix this</a>` : ''}</div></li>`;
+        const q = `?decision=${encodeURIComponent(decision._id)}`;
+        $('ready-list').innerHTML =
+            row(body.relevant_evidence > 0, `Relevant evidence: ${body.relevant_evidence}`, `/intake${q}#evidence`) +
+            row(body.risk_notes > 0, `Saved risk notes: ${body.risk_notes}`, `/intake${q}#notes`) +
+            row(body.approvers_assigned >= body.approvers_required,
+                `Approvers: ${body.approvers_assigned} of at least ${body.approvers_required}` +
+                (body.approvers_required > 1 ? ' (critical or High risk, so a second approver is needed)' : ''));
+        $('submit-btn').disabled = !body.ready;
+    }
+    // Eshika Module 3: every sign-off, oldest first. The server writes these; nobody can edit them.
+    async function showSignoffs() {
+        const list = $('log-list');
+        list.innerHTML = '';
+        if (!decision) return;
+        const { ok, body } = await api(`/decisions/${decision._id}/signoffs`);
+        if (!ok) { $('log-hint').textContent = body.error || 'Could not load the sign-off log'; return; }
+        $('log-hint').textContent = body.count ? `${body.count} sign-off record(s), oldest first. Records are permanent: nobody can edit them.` : '';
+        $('log-warning').hidden = !body.evidence_changed_after_approval;
+        list.innerHTML = body.count ? DPA.signoffTiles(body.signoffs) : `<li class="wide">${DPA.empty('ti-signature', 'No one has signed off on this decision yet.')}</li>`;
+    }
+
+    async function loadDecision(id) {
+        decision = null;
+        if (id) {
+            const { ok, body } = await api(`/decisions/${id}/approval-chain`);
+            if (!ok) { setMsg(body.error || 'Could not load the decision', false); } else decision = body;
         }
+        DPA.decisionChanged(decision ? decision._id : '');
+        showPicks();
+        showActions();
+        showChain();
+        showSignoffs();
+    }
 
-        const badge = (status) =>
-            `<span class="badge" style="--c:${STATUS_COLOR[status] || 'var(--muted)'}">${esc(String(status).replace(/_/g, ' '))}</span>`;
+    // After a change: show the message and reload the list and the decision
+    async function done({ ok, body }, okText) {
+        setMsg(ok ? okText : (body.error || 'Something went wrong'), ok);
+        if (!ok) return;
+        const id = decision._id;
+        await loadList(id);
+        await loadDecision(id);  // keep showing it, even if it left this list (e.g. after you approve)
+    }
 
-        async function loadList(keepId) {
-            const [path, name] = LISTS[me.role] || LISTS.auditor;
-            $('list-name').textContent = name;
-            $('new-link').hidden = !['proposer', 'admin'].includes(me.role);
-            const { ok, body } = await api(path);
-            if (!ok) { $('action-hint').textContent = body.error || 'Could not load decisions'; return; }
-            $('decision-select').innerHTML = `<option value="">${body.decisions.length ? 'Choose a decision…' : 'Nothing here yet'}</option>` +
-                body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)} (${esc(d.status.replace(/_/g, ' '))})</option>`).join('');
-            if (keepId && body.decisions.some((d) => d._id === keepId)) $('decision-select').value = keepId;
-        }
+    $('decision-select').addEventListener('change', (e) => { setMsg('', true); loadDecision(e.target.value); });
+    $('pick').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick]');
+        if (!btn) return;
+        $('decision-select').value = btn.dataset.pick;
+        setMsg('', true);
+        loadDecision(btn.dataset.pick);
+        window.scrollTo(0, 0);
+    });
 
-        function showChain() {
-            const list = $('step-list');
-            if (!decision) { list.innerHTML = ''; $('chain-hint').textContent = 'Choose a decision to see who has approved it.'; return; }
-            const waiting = decision.waiting_for ? ` · waiting for <strong>${esc(decision.waiting_for)}</strong>` : '';
-            $('chain-hint').innerHTML = `Status: ${badge(decision.status)}${waiting}`;
-            list.innerHTML = decision.approval_steps.length ? decision.approval_steps.map((s) => `<li class="item">
-      <div class="head"><span class="step-no">${s.order}</span><span class="title">${esc(s.approver_name)}</span>${badge(s.status)}</div>
-      ${s.comment ? `<p class="desc">"${esc(s.comment)}"</p>` : ''}
-      ${s.acted_at ? `<div class="meta">${esc(new Date(s.acted_at + 'Z').toLocaleString())}</div>` : ''}
-    </li>`).join('') : '<li class="empty">No approvers assigned yet.</li>';
-        }
-
-        function showApprovers() {
-            $('approver-list').innerHTML = approvers.length ? approvers.map((a) => {
-                const n = picked.indexOf(a._id);
-                return `<li><label><input type="checkbox" value="${esc(a._id)}" ${n >= 0 ? 'checked' : ''}> ${esc(a.name)}
-        <span class="num">${n >= 0 ? 'Step ' + (n + 1) : ''}</span></label></li>`;
-            }).join('') : '<li class="empty">No users have the approver role yet. Ask an admin.</li>';
-        }
-
-        // Show only the controls this user may use right now (the server enforces the same rules)
-        function showActions() {
-            const isOwner = decision && decision.created_by === me._id;
-            const editable = decision && ['draft', 'changes_requested'].includes(decision.status);
-            const myTurn = decision && me.role === 'approver' && decision.waiting_for_id === me._id;
-            $('owner-box').hidden = !(isOwner && editable);
-            $('edit-form').hidden = !(isOwner && decision.status === 'changes_requested');
-            $('review-box').hidden = !myTurn;
-
-            let hint = 'Choose a decision first.';
-            if (decision) {
-                if (isOwner && decision.status === 'changes_requested') hint = 'Changes were requested. Edit the decision, then submit it again.';
-                else if (isOwner && editable) hint = 'Tick the approvers in the order they should review, save, then submit.';
-                else if (myTurn) hint = 'It is your turn. Approve it, request changes, or reject it.';
-                else if (decision.status === 'pending') hint = `Waiting for ${decision.waiting_for}. Nothing for you to do.`;
-                else if (['approved', 'rejected'].includes(decision.status)) hint = `This decision is ${decision.status}. It is final.`;
-                else hint = 'You can view this decision, but not change it.';
-            }
-            $('action-hint').textContent = hint;
-
-            if (isOwner && editable) {
-                picked = decision.approval_steps.map((s) => s.approver_id);
-                showApprovers();
-                $('title').value = decision.title;
-                $('description').value = decision.description;
-                $('purpose').value = decision.purpose;
-            }
-            $('comment').value = '';
-            if (isOwner && editable) showReadiness();
-            $('ack-box').hidden = !(myTurn && decision.high_risks.length);
-            $('ack-list').innerHTML = decision ? decision.high_risks.map((r) =>
-                `<li><label><input type="checkbox" value="${esc(r)}"> ${esc(r)}</label></li>`).join('') : '';
-        }
-
-        // Nusrat Module 2 extra: show the proposer what is still missing before they can submit
-        async function showReadiness() {
-            const { ok, body } = await api(`/decisions/${decision._id}/readiness`);
-            if (!ok) { $('ready-list').innerHTML = `<li class="empty">${esc(body.error || 'Could not check readiness')}</li>`; return; }
-            const row = (good, text) => `<li><label style="cursor:default; color:${good ? 'var(--ok)' : 'var(--err)'}">
-        <i class="ti ti-${good ? 'circle-check' : 'circle-x'}" aria-hidden="true"></i> ${esc(text)}</label></li>`;
-            $('ready-list').innerHTML =
-                row(body.relevant_evidence > 0, `Relevant evidence: ${body.relevant_evidence}`) +
-                row(body.risk_notes > 0, `Saved risk notes: ${body.risk_notes}`) +
-                row(body.approvers_assigned >= body.approvers_required,
-                    `Approvers: ${body.approvers_assigned} of at least ${body.approvers_required}` +
-                    (body.approvers_required > 1 ? ' (critical or High risk, so a second approver is needed)' : ''));
-            $('submit-btn').disabled = !body.ready;
-        }
-        // Eshika Module 3: every sign-off, oldest first. The server writes these; nobody can edit them.
-        async function showSignoffs() {
-            const list = $('log-list');
-            list.innerHTML = '';
-            if (!decision) { $('log-hint').textContent = 'Choose a decision to see every sign-off.'; return; }
-            const { ok, body } = await api(`/decisions/${decision._id}/signoffs`);
-            if (!ok) { $('log-hint').textContent = body.error || 'Could not load the sign-off log'; return; }
-            $('log-hint').innerHTML = (body.count ? `${body.count} sign-off record(s), oldest first.` : 'No one has signed off on this decision yet.') +
-                (body.evidence_changed_after_approval ? ` <span class="badge" style="--c:var(--err)"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Evidence changed after approval</span>` : '');
-            const CHANGE = { file_changed: 'file changed', removed: 'removed', added: 'added later' };
-            list.innerHTML = body.signoffs.map((s) => `<li class="item">
-      <div class="head"><span class="title">${esc(s.approver_name)}</span>${badge(s.action)}</div>
-      ${s.comment ? `<p class="desc">"${esc(s.comment)}"</p>` : ''}
-      ${s.acknowledged_risks.length ? `<p class="desc"><i class="ti ti-eye-check" aria-hidden="true"></i> Acknowledged High risks: ${s.acknowledged_risks.map(esc).join('; ')}</p>` : ''}
-      ${s.snapshot ? `<p class="desc"><i class="ti ti-camera" aria-hidden="true"></i> Snapshot: ${s.snapshot.evidence.length} evidence file(s), ${s.snapshot.risk_notes.length} risk note(s)</p>` : ''}
-      ${(s.evidence_changes || []).map((c) => `<span class="badge" style="--c:var(--err)">${esc(c.title)}: ${esc(CHANGE[c.change] || c.change)}</span>`).join(' ')}
-      <div class="meta">${esc(new Date(s.signed_at).toLocaleString())} · round ${esc(s.round)}, step ${esc(s.step)}</div>
-    </li>`).join('');
-        }
-
-        async function loadDecision(id) {
-            decision = null;
-            if (id) {
-                const { ok, body } = await api(`/decisions/${id}/approval-chain`);
-                if (!ok) { setMsg(body.error || 'Could not load the decision', false); } else decision = body;
-            }
-            showActions();
-            showChain();
-            showSignoffs();
-        }
-
-        // After a change: show the message and reload the list and the decision
-        async function done({ ok, body }, okText) {
-            setMsg(ok ? okText : (body.error || 'Something went wrong'), ok);
-            if (!ok) return;
-            const id = decision._id;
-            await loadList(id);
-            await loadDecision(id);  // keep showing it, even if it left this list (e.g. after you approve)
-        }
-
-        $('decision-select').addEventListener('change', (e) => { setMsg('', true); loadDecision(e.target.value); });
-
-        $('approver-list').addEventListener('change', (e) => {
-            const id = e.target.value;
-            picked = e.target.checked ? [...picked, id] : picked.filter((p) => p !== id);
-            // Update only the step numbers, so the ticked box keeps keyboard focus
-            $('approver-list').querySelectorAll('input').forEach((box) => {
-                const n = picked.indexOf(box.value);
-                box.parentElement.querySelector('.num').textContent = n >= 0 ? 'Step ' + (n + 1) : '';
-            });
+    $('approver-list').addEventListener('change', (e) => {
+        const id = e.target.value;
+        picked = e.target.checked ? [...picked, id] : picked.filter((p) => p !== id);
+        // Update only the step numbers, so the ticked box keeps keyboard focus
+        $('approver-list').querySelectorAll('input').forEach((box) => {
+            const n = picked.indexOf(box.value);
+            box.parentElement.querySelector('.num').textContent = n >= 0 ? 'Step ' + (n + 1) : '';
         });
+    });
 
-        $('save-approvers').addEventListener('click', async () => {
-            done(await api(`/decisions/${decision._id}/approvers`, { method: 'PUT', body: JSON.stringify({ approver_ids: picked }) }),
-                'Approvers saved.');
-        });
+    $('save-approvers').addEventListener('click', async () => {
+        done(await api(`/decisions/${decision._id}/approvers`, { method: 'PUT', body: JSON.stringify({ approver_ids: picked }) }),
+            'Approvers saved.');
+    });
 
-        $('submit-btn').addEventListener('click', async () => {
-            done(await api(`/decisions/${decision._id}/submit`, { method: 'POST' }), 'Submitted. The first approver can review it now.');
-        });
+    $('submit-btn').addEventListener('click', async () => {
+        done(await api(`/decisions/${decision._id}/submit`, { method: 'POST' }), 'Submitted. The first approver can review it now.');
+    });
 
-        $('edit-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const fields = { title: $('title').value, description: $('description').value, purpose: $('purpose').value };
-            done(await api(`/decisions/${decision._id}`, { method: 'PUT', body: JSON.stringify(fields) }), 'Changes saved.');
-        });
+    $('edit-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fields = { title: $('title').value, description: $('description').value, purpose: $('purpose').value };
+        done(await api(`/decisions/${decision._id}`, { method: 'PUT', body: JSON.stringify(fields) }), 'Changes saved.');
+    });
 
-        $('review-box').addEventListener('click', async (e) => {
-            const btn = e.target.closest('[data-action]');
-            if (!btn) return;
-            const text = { approve: 'Approved.', reject: 'Rejected.', request_changes: 'Changes requested.' }[btn.dataset.action];
-            done(await api(`/decisions/${decision._id}/review`, {
-                method: 'POST', body: JSON.stringify({
-                    action: btn.dataset.action, comment: $('comment').value,
-                    acknowledged_risks: [...$('ack-list').querySelectorAll('input:checked')].map((b) => b.value),
-                }),
-            }), text);
-        });
+    $('review-box').addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        if (btn.dataset.action === 'reject' && !await DPA.confirm('Reject this decision?', 'A rejection is final. To let the proposer fix something, request changes instead.', 'Reject')) return;
+        const text = { approve: 'Approved.', reject: 'Rejected.', request_changes: 'Changes requested.' }[btn.dataset.action];
+        done(await api(`/decisions/${decision._id}/review`, {
+            method: 'POST', body: JSON.stringify({
+                action: btn.dataset.action, comment: $('comment').value,
+                acknowledged_risks: [...$('ack-list').querySelectorAll('input:checked')].map((b) => b.value),
+            }),
+        }), text);
+    });
 
-        (async () => {
-            if (['proposer', 'admin'].includes(me.role)) approvers = (await api('/users/approvers')).body.approvers || [];
-            await loadList();
-        })();
-    </script>
+    (async () => {
+        if (['proposer', 'admin'].includes(me.role)) approvers = (await api('/users/approvers')).body.approvers || [];
+        DPA.tabs();
+        await loadList();
+        const linked = new URLSearchParams(location.search).get('decision');  // opened from another page
+        if (linked) { $('decision-select').value = linked; if ($('decision-select').selectedIndex < 0) $('decision-select').value = ''; loadDecision(linked); }
+    })();
+  </script>
 </body>
 
 </html>

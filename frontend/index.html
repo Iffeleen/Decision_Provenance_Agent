@@ -8,506 +8,187 @@
     // Not logged in? Go to the login page first.
     if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
   </script>
-  <title>Decision Provenance Agent</title>
-
-  <!-- Bootstrap 5 -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-
-  <style>
-    body {
-      background: #f0f2f5;
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* ---- Navbar ---- */
-    .navbar {
-      background: #fff;
-      border-bottom: 1px solid #dee2e6;
-    }
-
-    .navbar-brand {
-      font-weight: 700;
-      color: #1a1a2e !important;
-      font-size: 1rem;
-    }
-
-    .navbar-label {
-      font-size: 0.7rem;
-      color: #6c757d;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-
-    /* ---- Notification bell (Sifat) ---- */
-    .bell {
-      position: relative;
-      display: inline-flex;
-    }
-
-    .bell-count {
-      position: absolute;
-      top: -7px;
-      right: -9px;
-      min-width: 18px;
-      padding: 0 5px;
-      border-radius: 9px;
-      background: #a62d39;
-      color: #fff;
-      font-size: 11px;
-      font-weight: 700;
-      line-height: 18px;
-      text-align: center;
-    }
-
-    /* ---- Hero ---- */
-    .hero {
-      padding: 4rem 1rem 2.5rem;
-      text-align: center;
-    }
-
-    .hero-title {
-      font-size: 2rem;
-      font-weight: 700;
-      color: #1a1a2e;
-      margin-bottom: 0.6rem;
-    }
-
-    .hero-subtitle {
-      font-size: 1.05rem;
-      color: #555;
-      max-width: 520px;
-      margin: 0 auto 0.5rem;
-    }
-
-    .hero-badge {
-      font-size: 0.72rem;
-      color: #888;
-    }
-
-    [hidden] { display: none !important; }
-
-    /* ---- Feature card ---- */
-    .feature-card {
-      background: #fff;
-      border: 1px solid #dee2e6;
-      border-radius: 10px;
-      padding: 2rem;
-      text-align: center;
-      transition: box-shadow 0.2s, transform 0.2s;
-      cursor: pointer;
-      text-decoration: none;
-      color: inherit;
-      display: block;
-      max-width: 340px;
-      margin: 0 auto;
-    }
-
-    .feature-card:hover {
-      box-shadow: 0 6px 24px rgba(66, 133, 244, 0.15);
-      transform: translateY(-2px);
-      color: inherit;
-      text-decoration: none;
-    }
-
-    .feature-icon {
-      width: 56px;
-      height: 56px;
-      border-radius: 12px;
-      background: #e8f0fe;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 1.1rem;
-    }
-
-    .feature-title {
-      font-weight: 700;
-      font-size: 1rem;
-      color: #1a1a2e;
-      margin-bottom: 0.4rem;
-    }
-
-    .feature-desc {
-      font-size: 0.83rem;
-      color: #666;
-      line-height: 1.5;
-      margin-bottom: 1.2rem;
-    }
-
-    .feature-btn {
-      background: #4285f4;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      padding: 0.45rem 1.2rem;
-      font-size: 0.85rem;
-      font-weight: 600;
-      text-decoration: none;
-      display: inline-block;
-    }
-
-    .feature-btn:hover {
-      background: #3367d6;
-      color: #fff;
-    }
-
-    /* ---- Info section ---- */
-    .info-section {
-      max-width: 680px;
-      margin: 2.5rem auto 0;
-      padding: 0 1rem;
-    }
-
-    .info-section h2 {
-      font-size: 1rem;
-      font-weight: 700;
-      color: #1a1a2e;
-      margin-bottom: 0.9rem;
-      text-align: center;
-    }
-
-    .info-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-    }
-
-    @media (max-width: 480px) {
-      .info-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .hero-title {
-        font-size: 1.5rem;
-      }
-    }
-
-    .info-item {
-      background: #fff;
-      border: 1px solid #dee2e6;
-      border-radius: 8px;
-      padding: 0.85rem 1rem;
-      display: flex;
-      align-items: flex-start;
-      gap: 0.6rem;
-    }
-
-    .info-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      flex-shrink: 0;
-      margin-top: 4px;
-    }
-
-    .info-item-title {
-      font-weight: 600;
-      font-size: 0.82rem;
-      color: #1a1a2e;
-      margin-bottom: 1px;
-    }
-
-    .info-item-desc {
-      font-size: 0.75rem;
-      color: #777;
-    }
-
-    /* ---- Footer ---- */
-    footer {
-      margin-top: auto;
-      padding: 1.2rem 1rem;
-      text-align: center;
-      font-size: 0.72rem;
-      color: #aaa;
-      border-top: 1px solid #e9ecef;
-      background: #fff;
-    }
-  </style>
+  <title>Dashboard — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <link rel="stylesheet" href="/assets/app.css">
 </head>
 
 <body>
+  <script src="/assets/app.js"></script>
 
-  <!-- Navigation -->
-  <nav class="navbar px-3 px-md-4">
+  <main class="page" id="page">
+    <section class="welcome">
+      <div>
+        <h1 id="hello">Welcome</h1>
+        <p>Every decision here stays connected to its evidence, assumptions, risks and approvals, so anyone can see why it was made.</p>
+        <div class="page-actions" id="quick"></div>
+      </div>
+      <svg width="230" height="132" viewBox="0 0 230 132" fill="none" aria-hidden="true" class="art">
+        <path d="M115 66C80 66 88 26 52 26M115 66c-35 0-27 40-63 40M115 66c35 0 27-40 63-40M115 66c35 0 27 40 63 40" stroke="#36b89a" stroke-width="2" stroke-dasharray="5 5" />
+        <rect x="86" y="42" width="58" height="48" rx="14" fill="#14735c" /><path d="m104 66 8 8 14-15" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        <g fill="#fff" stroke="#bfe3d6"><rect x="18" y="8" width="46" height="36" rx="11" /><rect x="18" y="88" width="46" height="36" rx="11" /><rect x="166" y="8" width="46" height="36" rx="11" /><rect x="166" y="88" width="46" height="36" rx="11" /></g>
+        <g stroke="#36b89a" stroke-width="3" stroke-linecap="round"><path d="M31 21h20M31 29h12M31 101h20M31 109h12M179 21h20M179 29h12M179 101h20M179 109h12" /></g>
+      </svg>
+    </section>
 
-    <span class="navbar-brand mx-auto">Decision Provenance Agent</span>
-    <span class="navbar-label me-3" id="who"></span>
-    <!-- Sifat: notification bell with the unread count -->
-    <a href="/alerts" class="bell me-3" id="bell" aria-label="Notifications">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1a1a2e" stroke-width="2" stroke-linecap="round"
-        stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" /></svg>
-      <span class="bell-count" id="bell-count" hidden></span>
-    </a>
-    <button type="button" class="btn btn-outline-secondary btn-sm" style="width:120px;" id="logout-btn">Log out</button>
-  </nav>
+    <section class="stats" aria-label="Totals" id="stats"></section>
+    <p class="notice warn" id="problem" role="alert" hidden></p>
 
-  <!-- Hero -->
-  <div class="hero">
-    <h1 class="hero-title">Decision Provenance Agent</h1>
-    <p class="hero-subtitle">
-      Track decisions, evidence, and assumptions in one connected place.
-    </p>
+    <div class="stack">
+      <div class="grid-2">
+        <section class="card" aria-labelledby="status-title">
+          <div class="card-head"><h2 id="status-title">Decisions by status</h2></div>
+          <div class="chart-row" id="status-box">
+            <div class="donut"><canvas id="status-chart" role="img" aria-label="Decisions by status. The same numbers are in the list next to it."></canvas>
+              <div class="donut-mid"><b id="status-total"></b>decisions</div></div>
+            <ul class="key" id="status-key"></ul>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="month-title">
+          <div class="card-head"><h2 id="month-title">Decisions logged per month</h2></div>
+          <div class="chart-box"><canvas id="month-chart" role="img"></canvas></div>
+        </section>
+      </div>
 
-  </div>
+      <section aria-labelledby="recent-title">
+        <div class="card-head" style="margin-bottom: 14px"><h2 id="recent-title">Recent decisions</h2><a href="/decisions">See all decisions</a></div>
+        <div class="cards" id="recent"><span class="skeleton tall"></span><span class="skeleton tall"></span><span class="skeleton tall"></span></div>
+      </section>
 
-  <!-- Main feature card -->
-  <div class="container" style="max-width:420px;">
-    <a href="/graph" class="feature-card">
-      <div class="feature-icon">
-        <!-- Simple graph icon (SVG) -->
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="19" cy="5" r="2" />
-          <circle cx="19" cy="19" r="2" />
-          <line x1="7" y1="11" x2="17" y2="6" />
-          <line x1="7" y1="13" x2="17" y2="18" />
-        </svg>
+      <div class="grid-2">
+        <section class="card" aria-labelledby="due-title">
+          <div class="card-head"><h2 id="due-title">Upcoming reviews</h2><a href="/review">Review and monitoring</a></div>
+          <p class="hint" id="due-hint">Assumptions and risks with the nearest review date.</p>
+          <ul class="line-list" id="due"><li><span class="skeleton body"></span></li><li><span class="skeleton body"></span></li></ul>
+        </section>
+        <section class="card" aria-labelledby="act-title">
+          <div class="card-head"><h2 id="act-title">Recent activity</h2><a href="/timeline">Decision history</a></div>
+          <p class="hint">The latest changes in your newest decisions.</p>
+          <ol class="timeline compact" id="activity"><li><span class="skeleton"></span><span class="skeleton"></span></li></ol>
+        </section>
       </div>
-      <div class="feature-title">Decision Graph View</div>
-      <p class="feature-desc">
-        Explore business decisions and their supporting evidence and
-        assumptions through an interactive connected graph.
-      </p>
-      <span class="feature-btn">Open Graph View →</span>
-    </a>
-    <a href="/intake" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <path d="M14 3v4a1 1 0 0 0 1 1h4" />
-          <path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z" />
-          <line x1="12" y1="11" x2="12" y2="17" />
-          <line x1="9" y1="14" x2="15" y2="14" />
-        </svg>
-      </div>
-      <div class="feature-title">Decision Intake &amp; Evidence</div>
-      <p class="feature-desc">
-        Log a new decision, attach supporting files, and check its
-        market risk.
-      </p>
-      <span class="feature-btn">Open Intake →</span>
-    </a>
-    <a href="/assumptions" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <path d="M9 18h6" />
-          <path d="M10 22h4" />
-          <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z" />
-        </svg>
-      </div>
-      <div class="feature-title">Assumption Capture</div>
-      <p class="feature-desc">
-        Add and manage the assumptions behind a decision, with
-        supporting information and review dates.
-      </p>
-      <span class="feature-btn">Open Assumptions →</span>
-    </a>
-    <a href="/tasks" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
-          <rect x="9" y="3" width="6" height="4" rx="1" />
-          <path d="M9 14l2 2 4-4" />
-        </svg>
-      </div>
-      <div class="feature-title">Task Management</div>
-      <p class="feature-desc">
-        Create tasks for a decision, assign them with a deadline, and
-        track them from Pending to Completed.
-      </p>
-      <span class="feature-btn">Open Tasks →</span>
-    </a>
-    <!-- Sifat: Modules 2-4 -->
-    <a href="/review" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /><path d="M8 11l2 2 4-4" />
-        </svg>
-      </div>
-      <div class="feature-title">Decision Review &amp; Monitoring</div>
-      <p class="feature-desc">
-        Add assumptions and risks with review dates, record new evidence, and see which ones still hold.
-      </p>
-      <span class="feature-btn">Open Review →</span>
-    </a>
-    <a href="/alerts" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6" /><path d="M9 17v1a3 3 0 0 0 6 0v-1" />
-        </svg>
-      </div>
-      <div class="feature-title">Deadline &amp; Stakeholder Alerts</div>
-      <p class="feature-desc">
-        See alerts for upcoming task deadlines and review dates. Assigned people also get an email.
-      </p>
-      <span class="feature-btn">Open Alerts →</span>
-    </a>
-    <a href="/followup" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 8v4l2 2" /><path d="M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" />
-        </svg>
-      </div>
-      <div class="feature-title">Follow-Up Activity Log</div>
-      <p class="feature-desc">
-        A record of every change to tasks and review items: what changed and when. Download it as a PDF.
-      </p>
-      <span class="feature-btn">Open Follow-Up Log →</span>
-    </a>
-    <a href="/approvals" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" />
-          <path d="M9 12l2 2 4-4" />
-        </svg>
-      </div>
-      <div class="feature-title">Approval Chain</div>
-      <p class="feature-desc">
-        Send a decision to its approvers, and approve, reject, or
-        request changes before it becomes final.
-      </p>
-      <span class="feature-btn">Open Approvals →</span>
-    </a>
-    <a href="/search" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="11" cy="11" r="7" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-      </div>
-      <div class="feature-title">Full Text Search</div>
-      <p class="feature-desc">
-        Search decisions and meeting transcripts by keyword or phrase.
-      </p>
-      <span class="feature-btn">Open Search →</span>
-    </a>
-    <a href="/why" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7" /><line x1="12" y1="17" x2="12" y2="17.01" />
-        </svg>
-      </div>
-      <div class="feature-title">Why Did We Do This?</div>
-      <p class="feature-desc">
-        Pick a decision and see its reasons, evidence, transcripts, assumptions and approval history.
-      </p>
-      <span class="feature-btn">Open Why Query →</span>
-    </a>
-    <a href="/timeline" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <line x1="12" y1="3" x2="12" y2="21" /><circle cx="12" cy="7" r="2" /><circle cx="12" cy="17" r="2" /><line x1="14" y1="7" x2="19" y2="7" /><line x1="5" y1="17" x2="10" y2="17" />
-        </svg>
-      </div>
-      <div class="feature-title">Decision History Timeline</div>
-      <p class="feature-desc">
-        See everything that happened to a decision, from creation to implementation, in order.
-      </p>
-      <span class="feature-btn">Open Timeline →</span>
-    </a>
-    <a href="/outcome" class="feature-card" style="margin-top:20px;">
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />
-        </svg>
-      </div>
-      <div class="feature-title">Outcome Tracking</div>
-      <p class="feature-desc">
-        Record the real result of an implemented decision and compare it with what was expected.
-      </p>
-      <span class="feature-btn">Open Outcomes →</span>
-    </a>
-    <a href="/admin" class="feature-card" style="margin-top:20px;" id="admin-card" hidden>
-      <div class="feature-icon">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4285f4" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="9" cy="8" r="3" />
-          <path d="M3 20c0-3 3-5 6-5s6 2 6 5" />
-          <path d="M17 11l2 2 3-3" />
-        </svg>
-      </div>
-      <div class="feature-title">User Roles (Admin)</div>
-      <p class="feature-desc">
-        See every user and give them a role: proposer, approver,
-        auditor or admin.
-      </p>
-      <span class="feature-btn">Open Admin →</span>
-    </a>
-
-  </div>
-
-  <!-- What you can explore -->
-  <div class="info-section">
-    <h2>What you can explore</h2>
-    <div class="info-grid">
-      <div class="info-item">
-        <div class="info-dot" style="background:#4285f4;"></div>
-        <div>
-          <div class="info-item-title">Decisions</div>
-          <div class="info-item-desc">Business decisions with purpose, status, and date</div>
-        </div>
-      </div>
-      <div class="info-item">
-        <div class="info-dot" style="background:#34a853;"></div>
-        <div>
-          <div class="info-item-title">Evidence</div>
-          <div class="info-item-desc">Reports, benchmarks, and research that support each decision</div>
-        </div>
-      </div>
-      <div class="info-item">
-        <div class="info-dot" style="background:#f59e0b;"></div>
-        <div>
-          <div class="info-item-title">Assumptions</div>
-          <div class="info-item-desc">Conditions the decision depends on, with review dates</div>
-        </div>
-      </div>
-      <div class="info-item">
-        <div class="info-dot" style="background:#6c757d;"></div>
-        <div>
-          <div class="info-item-title">Connections</div>
-          <div class="info-item-desc">Visual links showing how evidence and assumptions relate to decisions</div>
-        </div>
-      </div>
+      <p class="muted small">Decision already carried out? Record how it went in <a href="/outcome">Outcome tracking</a>.</p>
     </div>
-  </div>
-
-  <!-- Footer -->
-  <footer>
-    Decision Provenance Agent
-  </footer>
+  </main>
 
   <script>
-    // Eshika RBAC: show who is logged in; the admin card only for admins (the server checks too).
-    const user = JSON.parse(sessionStorage.getItem('dpa_user') || '{}');
-    document.getElementById('who').textContent = user.name ? `${user.name} · ${user.role}` : '';
-    document.getElementById('admin-card').hidden = user.role !== 'admin';
-    // Sifat: unread alerts on the bell (opening it also runs the deadline check if it is due)
-    fetch('/api/notifications?unread=1').then((r) => r.ok ? r.json() : null).then((body) => {
-      if (!body || !body.unread) return;
-      const count = document.getElementById('bell-count');
-      count.textContent = body.unread > 99 ? '99+' : body.unread;
-      count.hidden = false;
-      document.getElementById('bell').setAttribute('aria-label', `Notifications, ${body.unread} unread`);
-    }).catch(() => {});
-    document.getElementById('logout-btn').addEventListener('click', async () => {
-      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-      sessionStorage.removeItem('dpa_user');
-      location.replace('/login');
-    });
+    const { me, esc, api, day, badge, STATUS } = DPA;
+    const $ = (id) => document.getElementById(id);
+    const NEWEST = 40;  // reviews and risks are read decision by decision, so only the newest ones are checked
+    const CHART_COLORS = {
+      draft: '#a9bbb2', pending: '#e2ad45', in_review: '#e2ad45', in_progress: '#4c93b8', changes_requested: '#d97c45',
+      approved: '#36b89a', implemented: '#14735c', rejected: '#c95563',
+    };
+
+    function stat(id, value, text, icon, href, color) {
+      return `<a class="stat" href="${href}" ${color ? `style="--c:${color}"` : ''}><i class="ti ${icon}" aria-hidden="true"></i><b id="${id}">${value}</b><span>${text}</span></a>`;
+    }
+    const wait = '<span class="skeleton" style="width:44px;height:28px;margin:3px 0"></span>';
+
+    function quickActions() {
+      const actions = {
+        proposer: [['/intake#new', 'Create decision', 'ti-plus'], ['/intake#evidence', 'Add evidence', 'ti-paperclip'], ['/graph', 'Open graph', 'ti-affiliate']],
+        approver: [['/approvals', 'Review approvals', 'ti-shield-check'], ['/graph', 'Open graph', 'ti-affiliate'], ['/search', 'Search', 'ti-search']],
+        auditor: [['/approvals#signoffs', 'Open sign-off log', 'ti-signature'], ['/why', 'Why did we do this?', 'ti-help-circle'], ['/graph', 'Open graph', 'ti-affiliate']],
+        admin: [['/intake#new', 'Create decision', 'ti-plus'], ['/admin', 'Manage roles', 'ti-users'], ['/graph', 'Open graph', 'ti-affiliate']],
+      }[me.role] || [];
+      $('quick').innerHTML = actions.map(([href, text, icon], i) =>
+        `<a class="btn ${i ? '' : 'primary'}" href="${href}"><i class="ti ${icon}" aria-hidden="true"></i> ${text}</a>`).join('');
+    }
+
+    function showCharts(list) {
+      const counts = {};
+      list.forEach((d) => { const s = d.status || 'draft'; counts[s] = (counts[s] || 0) + 1; });
+      const order = [...Object.keys(STATUS), ...Object.keys(counts)].filter((s, i, all) => counts[s] && all.indexOf(s) === i);
+      const color = (s) => CHART_COLORS[s] || '#a9bbb2';
+      $('status-total').textContent = list.length;
+      $('status-key').innerHTML = order.map((s) => `<li><a href="/decisions?status=${encodeURIComponent(s)}"><span style="--c:${color(s)}"></span>${esc((STATUS[s] || [DPA.label(s)])[0])}<b>${counts[s]}</b></a></li>`).join('');
+
+      const now = new Date();
+      const months = [5, 4, 3, 2, 1, 0].map((back) => new Date(now.getFullYear(), now.getMonth() - back, 1));
+      const perMonth = months.map((m) => list.filter((d) => {
+        const at = d.created_at ? DPA.moment(d.created_at) : null;
+        return at && at.getFullYear() === m.getFullYear() && at.getMonth() === m.getMonth();
+      }).length);
+      const names = months.map((m) => m.toLocaleDateString(undefined, { month: 'short', year: '2-digit' }));
+      $('month-chart').setAttribute('aria-label', 'Decisions logged per month: ' + names.map((n, i) => `${n} ${perMonth[i]}`).join(', '));
+
+      if (!window.Chart) return;  // chart library blocked or offline: the numbers above still show
+      Chart.defaults.font.family = 'Figtree, system-ui, sans-serif';
+      Chart.defaults.color = '#586b63';
+      new Chart($('status-chart'), {
+        type: 'doughnut',
+        data: { labels: order.map((s) => (STATUS[s] || [s])[0]), datasets: [{ data: order.map((s) => counts[s]), backgroundColor: order.map(color), borderColor: '#fff', borderWidth: 3, borderRadius: 5 }] },
+        options: { maintainAspectRatio: false, cutout: '72%', plugins: { legend: { display: false } } },
+      });
+      new Chart($('month-chart'), {
+        type: 'bar',
+        data: { labels: names, datasets: [{ label: 'Decisions', data: perMonth, backgroundColor: '#36b89a', hoverBackgroundColor: '#14735c', borderRadius: 7, maxBarThickness: 42 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false } },
+          scales: { x: { grid: { display: false }, border: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#e8f1ec' }, border: { display: false } } } },
+      });
+    }
+
+    // What is waiting for this person, in one line above the button row
+    async function showWaiting() {
+      if (me.role === 'approver') {
+        const { ok, body } = await api('/approvals/inbox');
+        const n = ok ? body.decisions.length : 0;
+        if (ok) $('s-pending').parentElement.outerHTML = stat('s-pending', n, 'Waiting for you', 'ti-hourglass', '/approvals', n ? 'var(--warn)' : '');
+      }
+    }
+
+    async function showReviews(list) {
+      const boards = await DPA.pool(list.slice(0, NEWEST), async (d) => ({ d, ...(await api(`/decisions/${d._id}/monitoring`)) }));
+      const good = boards.filter((b) => b.ok);
+      const items = good.flatMap((b) => b.body.items.map((i) => ({ ...i, decision: b.d })));
+      const risks = items.filter((i) => i.type === 'risk' && i.status === 'open').length;
+      const due = items.filter((i) => ['overdue', 'due_today', 'due_soon'].includes(i.review_state));
+      $('s-risks').textContent = risks;
+      $('s-due').textContent = due.length;
+      if (list.length > NEWEST) $('due-hint').textContent = `Nearest review dates in the ${NEWEST} newest decisions. Open risks and reviews due are counted from the same ones.`;
+      const STATE = { overdue: ['Overdue', 'var(--err)'], due_today: ['Due today', 'var(--warn)'], due_soon: ['Due soon', 'var(--warn)'], scheduled: ['Scheduled', 'var(--muted)'] };
+      const next = items.filter((i) => STATE[i.review_state]).sort((a, b) => a.review_date.localeCompare(b.review_date)).slice(0, 5);
+      $('due').innerHTML = next.length ? next.map((i) => `<li><i class="ti ${i.type === 'risk' ? 'ti-alert-triangle' : 'ti-bulb'}" aria-hidden="true"></i>
+        <div class="body"><a href="/review?decision=${esc(i.decision._id)}">${esc(i.title)}</a><div class="small muted">${i.type === 'risk' ? 'Risk' : 'Assumption'}, review by ${esc(day(i.review_date))}</div></div>
+        ${badge(...STATE[i.review_state])}</li>`).join('') : '<li class="empty">Nothing to review yet. Add an assumption or a risk with a review date.</li>';
+    }
+
+    async function showActivity(list) {
+      const logs = await DPA.pool(list.slice(0, 6), (d) => api(`/decisions/${d._id}/timeline`));
+      const events = logs.filter((l) => l.ok).flatMap((l) => l.body.events)
+        .sort((a, b) => DPA.moment(b.at) - DPA.moment(a.at)).slice(0, 6);
+      $('activity').innerHTML = events.length ? events.map((e) => DPA.eventRow(e)).join('') : '<li class="empty" style="display:block">No activity yet.</li>';
+    }
+
+    (async () => {
+      $('hello').textContent = `Welcome, ${String(me.name || '').split(' ')[0]}`;
+      quickActions();
+      const ids = [['s-total', 'Total decisions', 'ti-stack-2', '/decisions'], ['s-pending', 'Pending approval', 'ti-hourglass', '/decisions?status=pending'],
+        ['s-approved', 'Approved', 'ti-circle-check', '/decisions?status=approved'], ['s-risks', 'Open risks', 'ti-alert-triangle', '/review'], ['s-due', 'Reviews due', 'ti-calendar-due', '/review']];
+      $('stats').innerHTML = ids.map(([id, text, icon, href]) => stat(id, wait, text, icon, href)).join('');
+
+      const { ok, error, list } = await DPA.decisions();
+      if (!ok) {
+        ids.forEach(([id]) => ($(id).textContent = '–'));
+        ['recent', 'due', 'activity'].forEach((id) => ($(id).innerHTML = ''));
+        $('problem').textContent = error;
+        $('problem').hidden = false;
+        return;
+      }
+      const count = (s) => list.filter((d) => d.status === s).length;
+      $('s-total').textContent = list.length;
+      $('s-pending').textContent = count('pending');
+      $('s-approved').textContent = count('approved');
+      showCharts(list);
+      $('recent').innerHTML = list.length ? list.slice(0, 6).map(DPA.decisionCard).join('')
+        : `<div class="card wide">${DPA.empty('ti-file-plus', 'No decisions yet. The first one you create will show up here.', DPA.canCreate ? '<a class="btn primary" href="/intake#new">Create decision</a>' : '')}</div>`;
+      DPA.watchCards($('recent'));
+      showWaiting();
+      showReviews(list);
+      showActivity(list);
+    })();
   </script>
 </body>
 

@@ -13,6 +13,17 @@ graph_bp = Blueprint('graph', __name__, url_prefix='/api')
 # Utility helpers
 # ---------------------------------------------------------------------------
 
+def ids_to_str(value):
+    """ObjectIds inside lists and sub-documents, e.g. approval_steps[].approver_id, are not JSON either."""
+    if isinstance(value, ObjectId):
+        return str(value)
+    if isinstance(value, list):
+        return [ids_to_str(v) for v in value]
+    if isinstance(value, dict):
+        return {k: ids_to_str(v) for k, v in value.items()}
+    return value
+
+
 def serialize_doc(doc):
     """
     Convert a MongoDB document to a plain dict that Flask can serialize
@@ -24,12 +35,10 @@ def serialize_doc(doc):
     for key, value in doc.items():
         if key == '_seeded':          # hide internal seed flag
             continue
-        if isinstance(value, ObjectId):
-            result[key] = str(value)
-        elif isinstance(value, datetime):
+        if isinstance(value, datetime):
             result[key] = value.isoformat()
         else:
-            result[key] = value
+            result[key] = ids_to_str(value)
     return result
 
 
