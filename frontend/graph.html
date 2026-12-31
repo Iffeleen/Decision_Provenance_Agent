@@ -5,728 +5,321 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>
+    // Not logged in? Go to the login page first.
     if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
   </script>
-  <title>Decision Graph View — Decision Provenance Agent</title>
+  <title>Decision graph — Decision Provenance Agent</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
   <script src="https://cdn.jsdelivr.net/npm/vis-network@9.1.6/dist/vis-network.min.js"></script>
-  <style>
-    :root {
-      --bg: #e4e8ee;
-      --shadow-dark: #c3c9d2;
-      --shadow-light: #ffffff;
-      --text: #2b3546;
-      --muted: #566173;
-      --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
-      --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
-      --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
-      --decision: #4285f4;
-      --evidence: #246e42;
-      --assumption: #8a5d06;
-      --tab-1: #2f5a99;
-      --tab-2: #246e42;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-size: 15px;
-      line-height: 1.5;
-      min-height: 100vh;
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--tab-1);
-      outline-offset: 3px;
-    }
-
-    header {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 28px 24px 8px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    header h1 {
-      font-size: 22px;
-      font-weight: 600;
-      margin: 0;
-      flex: 1;
-    }
-
-    .back {
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border-radius: 12px;
-      box-shadow: var(--raised-sm);
-      color: var(--muted);
-    }
-
-    .picker {
-      max-width: 1180px;
-      margin: 16px auto 0;
-      padding: 0 24px;
-    }
-
-    .picker-inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 14px;
-      padding: 16px 20px;
-      border-radius: 18px;
-      box-shadow: var(--raised);
-    }
-
-    .picker label {
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .picker select {
-      flex: 1;
-      min-width: 220px;
-    }
-
-    select {
-      width: 100%;
-      border: none;
-      border-radius: 12px;
-      padding: 11px 14px;
-      background: var(--bg);
-      box-shadow: var(--inset);
-      color: var(--text);
-      font: inherit;
-    }
-
-    #selected-summary {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    main {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 24px;
-      display: grid;
-      grid-template-columns: 300px minmax(0, 1fr);
-      gap: 28px;
-      align-items: start;
-    }
-
-    @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; }
-    }
-
-    .card {
-      position: relative;
-      border-radius: 20px;
-      box-shadow: var(--raised);
-      padding: 24px 76px 24px 24px;
-      min-width: 0;
-    }
-
-    .card-no-tab { padding-right: 24px; }
-
-    .tab {
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: 52px;
-      border-radius: 0 20px 20px 0;
-      display: flex;
-      justify-content: center;
-      padding-top: 16px;
-      color: #fff;
-      font-size: 18px;
-    }
-
-    .card-head {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 4px;
-    }
-
-    .card-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      box-shadow: var(--raised-sm);
-      font-size: 22px;
-      flex-shrink: 0;
-    }
-
-    .card h2 {
-      font-size: 17px;
-      font-weight: 600;
-      margin: 0;
-    }
-
-    .hint {
-      color: var(--muted);
-      margin: 0 0 18px;
-      font-size: 14px;
-    }
-
-    .decisions-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 10px;
-      max-height: 520px;
-      overflow-y: auto;
-    }
-
-    .dec-item {
-      width: 100%;
-      border: none;
-      border-radius: 14px;
-      padding: 12px 14px;
-      background: var(--bg);
-      color: var(--text);
-      box-shadow: var(--raised-sm);
-      text-align: left;
-      cursor: pointer;
-      font: inherit;
-    }
-
-    .dec-item:hover { color: var(--tab-1); }
-
-    .dec-item.active {
-      box-shadow: var(--inset);
-      color: var(--tab-1);
-    }
-
-    .dec-item .title {
-      display: block;
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-
-    .dec-item .meta {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      margin-top: 6px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--c, var(--muted));
-      box-shadow: var(--inset);
-    }
-
-    .legend {
-      display: grid;
-      gap: 10px;
-      margin-top: 18px;
-      padding-top: 16px;
-      border-top: 1px solid rgba(86, 97, 115, 0.12);
-    }
-
-    .legend-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-
-    .legend-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      box-shadow: 2px 2px 4px var(--shadow-dark), -2px -2px 4px var(--shadow-light);
-    }
-
-    .graph-card {
-      min-height: 520px;
-      padding-right: 76px;
-    }
-
-    .graph-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .graph-stats {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      min-height: 24px;
-    }
-
-    #graph-wrap {
-      position: relative;
-      height: 430px;
-      border-radius: 16px;
-      box-shadow: var(--inset);
-      overflow: hidden;
-    }
-
-    #graph-canvas { width: 100%; height: 100%; }
-
-    .graph-overlay {
-      position: absolute;
-      inset: 0;
-      z-index: 2;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      color: var(--muted);
-      pointer-events: none;
-    }
-
-    .graph-overlay i {
-      font-size: 44px;
-      color: var(--tab-1);
-      opacity: 0.55;
-    }
-
-    .graph-overlay p { margin: 8px 0 0; }
-
-    .spinner {
-      width: 34px;
-      height: 34px;
-      border: 4px solid rgba(47, 90, 153, 0.15);
-      border-top-color: var(--tab-1);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    #details-panel {
-      margin-top: 16px;
-      min-height: 70px;
-      border-radius: 14px;
-      box-shadow: var(--inset);
-      padding: 14px 16px;
-    }
-
-    #details-hint {
-      color: var(--muted);
-      margin: 0;
-      font-size: 14px;
-    }
-
-    #details-content { display: none; }
-
-    .details-grid {
-      display: grid;
-      grid-template-columns: minmax(220px, 0.8fr) minmax(240px, 1.2fr);
-      gap: 18px;
-    }
-
-    @media (max-width: 650px) {
-      .details-grid { grid-template-columns: 1fr; }
-      #graph-wrap { height: 360px; }
-    }
-
-    #detail-title {
-      font-size: 16px;
-      font-weight: 600;
-      margin: 6px 0 2px;
-    }
-
-    #detail-desc {
-      color: var(--muted);
-      font-size: 13px;
-      margin: 0;
-    }
-
-    .detail-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    .detail-table td {
-      padding: 4px 8px 4px 0;
-      vertical-align: top;
-    }
-
-    .detail-table td:first-child {
-      width: 110px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .empty { color: var(--muted); font-size: 14px; }
-  </style>
+  <link rel="stylesheet" href="/assets/app.css">
 </head>
 
 <body>
-  <header>
-    <h1>Decision graph view</h1>
-    <a class="back" id="why-link" href="/why"><i class="ti ti-help-circle" aria-hidden="true"></i> Why?</a>
-    <a class="back" id="timeline-link" href="/timeline"><i class="ti ti-timeline" aria-hidden="true"></i> Timeline</a>
-    <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
-  </header>
+  <script src="/assets/app.js"></script>
 
-  <section class="picker" aria-label="Choose a decision">
-    <div class="picker-inner">
-      <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
-      <select id="decision-select">
-        <option value="">Choose a decision…</option>
-      </select>
-      <div id="selected-summary" aria-live="polite">No decision selected</div>
+  <main class="page" id="page">
+    <div class="page-head">
+      <div><h1>Decision graph</h1><p>See how a decision connects to the evidence that supports it and the assumptions it depends on.</p></div>
+      <div class="page-actions"><a class="btn" id="why-link" href="/why"><i class="ti ti-help-circle" aria-hidden="true"></i> Why?</a><a class="btn" id="timeline-link" href="/timeline"><i class="ti ti-timeline" aria-hidden="true"></i> History</a></div>
     </div>
-  </section>
 
-  <main>
-    <section class="card card-no-tab" aria-labelledby="decisions-title">
-      <div class="card-head">
-        <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-sitemap" aria-hidden="true"></i></div>
-        <h2 id="decisions-title">Decisions</h2>
-      </div>
-      <p class="hint">Choose an item to explore its connections.</p>
-      <div id="decisions-list">
-        <div class="empty">Loading decisions…</div>
-      </div>
-      <div class="legend" aria-label="Graph legend">
-        <div class="legend-row"><span class="legend-dot" style="background:var(--decision);"></span>Decision</div>
-        <div class="legend-row"><span class="legend-dot" style="background:var(--evidence);"></span>Evidence</div>
-        <div class="legend-row"><span class="legend-dot" style="background:var(--assumption);"></span>Assumption</div>
-      </div>
+    <section class="context" aria-label="Choose a decision">
+      <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+      <select id="decision-select"><option value="">Choose a decision…</option></select>
+      <div id="selected-summary" aria-live="polite"></div>
     </section>
 
-    <section class="card card-no-tab graph-card" aria-labelledby="graph-title">
-      <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
-      <div class="graph-toolbar">
-        <div class="card-head" style="margin:0;">
-          <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-affiliate" aria-hidden="true"></i></div>
-          <h2 id="graph-title">Decision graph</h2>
-        </div>
-        <div class="graph-stats" id="graph-stats"></div>
-      </div>
+    <section class="card" id="pick-card" aria-labelledby="picks-title" style="margin-bottom: 22px" hidden>
+      <h2 id="picks-title" style="margin-bottom: 14px">Newest decisions</h2>
+      <ul class="tiles" id="picks"></ul>
+    </section>
 
-      <div id="graph-wrap">
-        <div class="graph-overlay" id="overlay-placeholder">
-          <i class="ti ti-hierarchy-2" aria-hidden="true"></i>
-          <p>Select a decision to load its graph</p>
+    <div class="graph-layout">
+      <section class="card graph-card" aria-label="Decision graph">
+        <div class="graph-tools">
+          <form class="find" id="find-form" role="search"><i class="ti ti-search" aria-hidden="true"></i>
+            <input type="search" id="find" placeholder="Find a node, press Enter" aria-label="Find a node in the graph" autocomplete="off"></form>
+          <span class="small muted" id="find-msg" role="status"></span>
+          <div class="filters" role="group" aria-label="Show or hide">
+            <button class="chip" type="button" data-kind="evidence" aria-pressed="true">Evidence <span class="n">0</span></button>
+            <button class="chip" type="button" data-kind="assumption" aria-pressed="true">Assumptions <span class="n">0</span></button>
+          </div>
+          <span class="small muted" id="graph-stats" style="margin-left: auto"></span>
         </div>
-        <div class="graph-overlay" id="overlay-loading" style="display:none;">
-          <div class="spinner" aria-label="Loading"></div>
-          <p>Building graph…</p>
-        </div>
-        <div class="graph-overlay" id="overlay-error" style="display:none;">
-          <i class="ti ti-alert-circle" aria-hidden="true"></i>
-          <p id="overlay-error-msg"></p>
-        </div>
-        <div id="graph-canvas"></div>
-      </div>
-
-      <div id="details-panel">
-        <p id="details-hint">Click on any node to see its full details.</p>
-        <div id="details-content">
-          <div class="details-grid">
-            <div>
-              <span class="badge" id="detail-badge"></span>
-              <p id="detail-title"></p>
-              <p id="detail-desc"></p>
-            </div>
-            <table class="detail-table">
-              <tbody id="detail-fields"></tbody>
-            </table>
+        <div id="graph-wrap">
+          <div class="graph-overlay" id="overlay"></div>
+          <div id="graph-canvas"></div>
+          <p class="legend" aria-label="Legend">
+            <span><svg width="16" height="12" aria-hidden="true"><rect width="16" height="12" rx="4" fill="#14735c" /></svg>Decision</span>
+            <span><svg width="16" height="12" aria-hidden="true"><rect x="1" y="1" width="14" height="10" rx="3" fill="#e4f0f6" stroke="#7fb4cf" stroke-width="1.500" /></svg>Evidence</span>
+            <span><svg width="16" height="12" aria-hidden="true"><rect x="1" y="1" width="14" height="10" rx="3" fill="#fdf1d8" stroke="#dfb35c" stroke-width="1.500" /></svg>Assumption</span>
+            <span><svg width="26" height="8" aria-hidden="true"><path d="M0 4h26" stroke="#6fb0cf" stroke-width="2" /></svg>supported by</span>
+            <span><svg width="26" height="8" aria-hidden="true"><path d="M0 4h26" stroke="#d9a93f" stroke-width="2" stroke-dasharray="6 4" /></svg>depends on</span>
+          </p>
+          <div class="zoom">
+            <button class="icon-btn" type="button" id="zoom-in" aria-label="Zoom in"><i class="ti ti-plus" aria-hidden="true"></i></button>
+            <button class="icon-btn" type="button" id="zoom-out" aria-label="Zoom out"><i class="ti ti-minus" aria-hidden="true"></i></button>
+            <button class="icon-btn" type="button" id="zoom-fit" aria-label="Fit graph to view"><i class="ti ti-arrows-maximize" aria-hidden="true"></i></button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+      <section class="card" id="details-panel" aria-label="Selected node" aria-live="polite"><div id="details-content"></div></section>
+    </div>
   </main>
 
   <script>
-    const API = '/api';
-    const STATUS_COLOR = {
-      approved: '246e42',
-      implemented: '246e42',
-      in_progress: '2f5a99',
-      pending: '8a5d06',
-      rejected: 'a62d39',
-      draft: '566173',
-      active: '246e42',
-      validated: '2f5a99',
-      invalid: 'a62d39'
+    const { esc, api, day, statusBadge, badge } = DPA;
+    const $ = (id) => document.getElementById(id);
+
+    // Look of each kind of node: colours plus a small line icon, so kinds differ by more than colour
+    const KIND = {
+      decision: { name: 'Decision', fill: '#14735c', line: '#14735c', text: '#ffffff', sub: '#bfeadc', chip: 'rgba(255,255,255,.18)', icon: '#ffffff', path: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M8.500 12l2.500 2.500l4.500-5' },
+      evidence: { name: 'Evidence', fill: '#ffffff', line: '#7fb4cf', text: '#263c35', sub: '#586b63', chip: '#e4f0f6', icon: '#28698a', path: 'M14 3v5h5M7 3h7l5 5v13H7zM10 13h6M10 17h4' },
+      assumption: { name: 'Assumption', fill: '#ffffff', line: '#dfb35c', text: '#263c35', sub: '#586b63', chip: '#fdf1d8', icon: '#8a5a06', path: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.5.5.5 1.100.5 1.600h6c0-.5 0-1.100.5-1.600A6 6 0 0 0 12 3' },
     };
+    const NODE_W = 240, FONT = 'Figtree, "Segoe UI", system-ui, sans-serif';
 
-    const STYLES = {
-      decision: {
-        shape: 'box',
-        color: { background: '#4285f4', border: '#2f5a99', highlight: { background: '#3367d6', border: '#1e4b82' } },
-        font: { color: '#fff', size: 14, face: 'system-ui, -apple-system, Segoe UI, sans-serif' },
-        borderWidth: 3, margin: 10
-      },
-      evidence: {
-        shape: 'ellipse',
-        color: { background: '#246e42', border: '#195331', highlight: { background: '#1f7f49', border: '#195331' } },
-        font: { color: '#fff', size: 12, face: 'system-ui, -apple-system, Segoe UI, sans-serif' },
-        borderWidth: 2
-      },
-      assumption: {
-        shape: 'diamond',
-        color: { background: '#f59e0b', border: '#8a5d06', highlight: { background: '#d97706', border: '#8a5d06' } },
-        font: { color: '#2b3546', size: 12, face: 'system-ui, -apple-system, Segoe UI, sans-serif' },
-        borderWidth: 2
-      }
-    };
+    let network = null, nodeMap = {}, visNodes = null, selected = null, wanted = '';
+    const hiddenKinds = new Set();
 
-    let network = null;
-    let nodeMap = {};
-
-    function esc(text) {
-      const d = document.createElement('div');
-      d.appendChild(document.createTextNode(String(text ?? '')));
-      return d.innerHTML;
+    function showOverlay(html) {
+      $('overlay').hidden = !html;
+      $('overlay').innerHTML = html || '';
     }
 
-    function wrapLabel(text, maxLen = 22) {
-      if (String(text).length <= maxLen) return String(text);
-      const words = String(text).split(' ');
-      const lines = [];
-      let cur = '';
-      words.forEach(word => {
-        const candidate = cur ? cur + ' ' + word : word;
-        if (candidate.length > maxLen && cur) {
-          lines.push(cur);
-          cur = word;
-        } else {
-          cur = candidate;
-        }
-      });
-      if (cur) lines.push(cur);
-      return lines.join('\n');
-    }
-
-    function fmtDate(iso) {
-      if (!iso) return '';
-      try {
-        return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
-      } catch {
-        return iso;
-      }
-    }
-
-    function showOverlay(id) {
-      ['overlay-placeholder', 'overlay-loading', 'overlay-error'].forEach(x => {
-        document.getElementById(x).style.display = x === id ? 'flex' : 'none';
-      });
-    }
+    /* ---------- decisions ---------- */
 
     async function loadDecisions() {
-      try {
-        const res = await fetch(`${API}/decisions`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        renderDecisions(data.decisions || []);
-        // Deep link from Full Text Search: /graph?decision=<id>
-        const linked = new URLSearchParams(location.search).get('decision');
-        if (linked) selectDecision(linked);
-      } catch (err) {
-        document.getElementById('decisions-list').innerHTML =
-          `<div class="empty">Could not load decisions. Make sure the server is running.</div>`;
-      }
-    }
-
-    function renderDecisions(decisions) {
-      const select = document.getElementById('decision-select');
-      const list = document.getElementById('decisions-list');
-      if (!decisions.length) {
-        list.innerHTML = '<div class="empty">No decisions found.</div>';
-        select.innerHTML = '<option value="">No decisions available</option>';
-        return;
-      }
-
-      select.innerHTML = '<option value="">Choose a decision…</option>' +
-        decisions.map(d => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
-
-      list.innerHTML = `<ul class="decisions-list">` + decisions.map(d => {
-        const status = d.status || 'unknown';
-        const color = STATUS_COLOR[status] || '566173';
-        return `<li>
-          <button type="button" class="dec-item" data-id="${esc(d._id)}">
-            <span class="title">${esc(d.title)}</span>
-            <span class="meta">
-              <span class="badge" style="--c:#${color}">${esc(status.replace(/_/g, ' '))}</span>
-              ${d.proposed_by ? esc(d.proposed_by) : ''}
-            </span>
-          </button>
-        </li>`;
-      }).join('') + '</ul>';
+      const { ok, error, list } = await DPA.decisions();
+      if (!ok) { showOverlay(DPA.empty('ti-alert-circle', esc(error))); return; }
+      $('decision-select').innerHTML = `<option value="">${list.length ? 'Choose a decision…' : 'No decisions available'}</option>` +
+        list.map((d) => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+      $('picks').innerHTML = list.slice(0, 6).map((d) => `<li class="item"><div class="title">${esc(d.title)}</div>
+        <div class="meta">${statusBadge(d.status)}${d.proposed_by ? `<span>${esc(d.proposed_by)}</span>` : ''}</div>
+        <div class="foot"><button class="btn small" type="button" data-id="${esc(d._id)}">Show graph</button></div></li>`).join('');
+      $('pick-card').hidden = !list.length || !!wanted;
+      // Deep link from Full Text Search and other pages: /graph?decision=<id>
+      const linked = new URLSearchParams(location.search).get('decision');
+      if (linked) selectDecision(linked);
     }
 
     async function selectDecision(id) {
-      if (!id) {
-        if (network) network.destroy();
-        network = null;
-        document.querySelectorAll('.dec-item').forEach(x => x.classList.remove('active'));
-        document.getElementById('selected-summary').textContent = 'No decision selected';
-        document.getElementById('graph-stats').innerHTML = '';
-        showOverlay('overlay-placeholder');
-        hideDetails();
-        return;
-      }
+      wanted = id;
+      DPA.decisionChanged(id);
+      $('decision-select').value = id;
+      if ($('decision-select').selectedIndex < 0) $('decision-select').value = '';
+      $('why-link').href = id ? `/why?decision=${encodeURIComponent(id)}` : '/why';
+      $('timeline-link').href = id ? `/timeline?decision=${encodeURIComponent(id)}` : '/timeline';
+      $('pick-card').hidden = !!id;
+      $('selected-summary').innerHTML = '';
+      $('graph-stats').textContent = '';
+      showDetails(null);
+      if (network) { network.destroy(); network = null; }
+      if (!id) { showOverlay(DPA.empty('ti-hierarchy-2', 'Choose a decision to see its graph.')); return; }
 
-      document.querySelectorAll('.dec-item').forEach(x => {
-        x.classList.toggle('active', x.dataset.id === id);
-      });
-      document.getElementById('decision-select').value = id;
-      document.getElementById('why-link').href = `/why?decision=${encodeURIComponent(id)}`;
-      document.getElementById('timeline-link').href = `/timeline?decision=${encodeURIComponent(id)}`;
-      showOverlay('overlay-loading');
-      hideDetails();
-      document.getElementById('graph-stats').innerHTML = '';
-
-      try {
-        const res = await fetch(`${API}/decisions/${id}/graph`);
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.error || `HTTP ${res.status}`);
-        }
-        const data = await res.json();
-        showOverlay(null);
-        document.getElementById('selected-summary').textContent = data.decision.title;
-        document.getElementById('graph-stats').innerHTML =
-          `<span class="badge" style="--c:#2f5a99">${data.nodes.length} nodes</span>` +
-          `<span class="badge" style="--c:#566173">${data.edges.length} edges</span>`;
-        renderGraph(data);
-      } catch (err) {
-        document.getElementById('overlay-error-msg').textContent = err.message;
-        showOverlay('overlay-error');
-      }
+      showOverlay('<div class="spinner" role="img" aria-label="Loading"></div><p>Building graph…</p>');
+      const { ok, body } = await api(`/decisions/${id}/graph`);
+      if (wanted !== id) return;  // another decision was picked meanwhile
+      if (!ok) { showOverlay(DPA.empty('ti-alert-circle', esc(body.error || 'Could not load the graph'))); return; }
+      showOverlay('');
+      const count = (type) => body.nodes.filter((n) => n.type === type).length;
+      $('selected-summary').innerHTML = statusBadge(body.decision.status);
+      $('graph-stats').textContent = `${body.nodes.length} nodes, ${body.edges.length} connections`;
+      document.querySelectorAll('[data-kind]').forEach((b) => (b.querySelector('.n').textContent = count(b.dataset.kind)));
+      renderGraph(body);
+      showDetails(body.nodes[0]);
     }
 
-    function renderGraph(data) {
-      nodeMap = {};
-      const visNodes = data.nodes.map(node => {
-        nodeMap[node.id] = node;
+    /* ---------- drawing ---------- */
+
+    const nodeHeight = (lines) => Math.max(62, 38 + lines * 18);
+
+function wrap(ctx, text, width, maxLines) {
+      const lines = [];
+      let cur = '';
+      for (const word of String(text).split(/\s+/)) {
+        const next = cur ? `${cur} ${word}` : word;
+        if (ctx.measureText(next).width <= width || !cur) { cur = next; continue; }
+        lines.push(cur);
+        cur = word;
+      }
+      lines.push(cur);
+      if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] += '…'; }
+      return lines.map((l) => {
+        while (l.length > 2 && ctx.measureText(l).width > width) l = l.replace(/…$/, '').slice(0, -1) + '…';
+        return l;
+      });
+    }
+
+    function subtitle(node) {
+      if (node.type === 'evidence') return [String(node.data.type || 'evidence').toUpperCase(), day(node.data.created_at)].filter(Boolean).join(', ');
+      if (node.type === 'assumption') return node.data.review_date ? `Review by ${day(node.data.review_date)}` : 'Assumption';
+      return DPA.STATUS[node.data.status]?.[0] || 'Decision';
+    }
+
+    // Each node is drawn as a small card: icon, title, one fact
+    function drawNode(node) {
+      const k = KIND[node.type] || KIND.decision;
+      return ({ ctx, x, y, state }) => {
+        ctx.font = `600 15px ${FONT}`;
+        const lines = wrap(ctx, node.label, NODE_W - 72, 3);
+        const h = nodeHeight(lines.length), left = x - NODE_W / 2, top = y - h / 2;
         return {
-          id: node.id,
-          label: wrapLabel(node.label),
-          title: node.label,
-          ...(STYLES[node.type] || STYLES.decision),
-          nodeData: node
-        };
-      });
-      const visEdges = data.edges.map((edge, i) => ({
-        id: 'edge_' + i,
-        from: edge.source,
-        to: edge.target,
-        label: edge.relationship.replace(/_/g, ' '),
-        font: { size: 10, color: '#566173', align: 'middle' },
-        arrows: { to: { enabled: true, scaleFactor: 0.7 } },
-        color: { color: '#929baa', highlight: '#566173' },
-        smooth: { type: 'curvedCW', roundness: 0.15 },
-        dashes: edge.relationship === 'depends_on'
-      }));
-
-      const container = document.getElementById('graph-canvas');
-      if (network) network.destroy();
-      network = new vis.Network(
-        container,
-        { nodes: new vis.DataSet(visNodes), edges: new vis.DataSet(visEdges) },
-        {
-          physics: {
-            enabled: true,
-            solver: 'forceAtlas2Based',
-            forceAtlas2Based: {
-              gravitationalConstant: -80,
-              centralGravity: 0.015,
-              springLength: 160,
-              springConstant: 0.07
-            },
-            stabilization: { iterations: 200, updateInterval: 25 }
+          drawNode() {
+            ctx.save();
+            ctx.shadowColor = 'rgba(38,60,53,.18)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+            ctx.beginPath(); ctx.roundRect(left, top, NODE_W, h, 16);
+            ctx.fillStyle = k.fill; ctx.fill();
+            ctx.shadowColor = 'transparent';
+            const mark = state.selected || state.hover || node.id === selected;
+            ctx.lineWidth = mark ? 3.5 : 1.5; ctx.strokeStyle = mark ? '#36b89a' : k.line; ctx.stroke();
+            ctx.beginPath(); ctx.roundRect(left + 12, y - 18, 36, 36, 11); ctx.fillStyle = k.chip; ctx.fill();
+            ctx.translate(left + 18, y - 12);
+            ctx.strokeStyle = k.icon; ctx.lineWidth = 1.8; ctx.lineCap = ctx.lineJoin = 'round';
+            ctx.stroke(new Path2D(k.path));
+            ctx.restore();
+            ctx.save();
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            ctx.font = `600 15px ${FONT}`; ctx.fillStyle = k.text;
+            const first = y - (lines.length * 18 + 16) / 2 + 13;
+            lines.forEach((l, i) => ctx.fillText(l, left + 60, first + i * 18));
+            ctx.font = `400 13px ${FONT}`; ctx.fillStyle = k.sub;
+            ctx.fillText(wrap(ctx, subtitle(node), NODE_W - 72, 1)[0], left + 60, first + lines.length * 18);
+            ctx.restore();
           },
-          interaction: { hover: true, zoomView: true, dragView: true },
-          layout: { improvedLayout: true }
-        }
-      );
-
-      network.on('click', params => {
-        if (params.nodes.length) {
-          const node = nodeMap[params.nodes[0]];
-          if (node) showDetails(node);
-        } else {
-          hideDetails();
-        }
-      });
+          nodeDimensions: { width: NODE_W, height: h },
+        };
+      };
     }
+
+    // Fixed map: evidence on the left, the decision in the middle, assumptions on the right.
+// On a phone the same map runs from top to bottom.
+let upright = false;
+function positions(nodes) {
+  const place = {};
+  const spread = (list, side) => {
+    const perLine = upright ? 2 : 6;
+    list.forEach((n, i) => {
+      const line = Math.floor(i / perLine), inLine = Math.min(perLine, list.length - line * perLine);
+      const along = i % perLine - (inLine - 1) / 2;
+      place[n.id] = upright ? { x: along * 256, y: side * (190 + line * 112) } : { x: side * (340 + line * 270), y: along * 116 };
+    });
+  };
+  nodes.filter((n) => n.type === 'decision').forEach((n) => (place[n.id] = { x: 0, y: 0 }));
+  spread(nodes.filter((n) => n.type === 'evidence'), -1);
+  spread(nodes.filter((n) => n.type === 'assumption'), 1);
+  return place;
+}
+
+function renderGraph(data) {
+      nodeMap = Object.fromEntries(data.nodes.map((n) => [n.id, n]));
+      upright = $('graph-canvas').clientWidth < 560;
+  const place = positions(data.nodes);
+      visNodes = new vis.DataSet(data.nodes.map((n) => ({ id: n.id, title: n.label, shape: 'custom', ctxRenderer: drawNode(n), ...place[n.id], hidden: hiddenKinds.has(n.type) })));
+      const showLabels = data.edges.length <= 8;  // with many lines the legend explains them instead
+      const edges = new vis.DataSet(data.edges.map((e, i) => {
+        const relies = e.relationship === 'depends_on';
+        return {
+          id: 'edge_' + i, from: e.source, to: e.target, title: DPA.label(e.relationship), label: showLabels ? DPA.label(e.relationship) : undefined,
+          font: { size: 12, face: FONT, color: '#586b63', strokeWidth: 5, strokeColor: '#f8fcfa', align: 'horizontal' },
+          arrows: { to: { enabled: true, scaleFactor: 0.6 } }, width: 2, hoverWidth: 1, selectionWidth: 1,
+          color: { color: relies ? '#d9a93f' : '#6fb0cf', highlight: '#36b89a', hover: '#36b89a' }, dashes: relies ? [7, 6] : false,
+          smooth: { type: 'cubicBezier', forceDirection: upright ? 'vertical' : 'horizontal', roundness: 0.5 },
+        };
+      }));
+      network = new vis.Network($('graph-canvas'), { nodes: visNodes, edges }, {
+        physics: false,
+        interaction: { hover: true, zoomView: true, dragView: true, dragNodes: true, keyboard: { enabled: true, bindToWindow: false, autoFocus: false }, tooltipDelay: 500 },
+      });
+      network.on('click', (params) => showDetails(params.nodes.length ? nodeMap[params.nodes[0]] : null));
+      network.on('hoverNode', () => ($('graph-canvas').style.cursor = 'pointer'));
+      network.on('blurNode', () => ($('graph-canvas').style.cursor = ''));
+      network.once('afterDrawing', () => {
+    fit(false);
+    // vis learns the size of a custom node while drawing it: one refresh makes the whole card clickable
+    visNodes.update(data.nodes.map((n) => ({ id: n.id, borderWidth: 2 })));
+  });
+      document.fonts.load(`600 14px Figtree`).then(() => network && network.redraw());
+    }
+
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion = (on = true) => (on && smooth ? { duration: 250, easingFunction: 'easeOutQuad' } : false);
+    // vis's own fit() ignores the size of custom-drawn nodes, so the frame is worked out here.
+function fit(animate = true) {
+  if (!network) return;
+  const at = Object.values(network.getPositions(visNodes.getIds({ filter: (n) => !n.hidden })));
+  const xs = at.map((p) => p.x), ys = at.map((p) => p.y), box = $('graph-canvas');
+  const left = Math.min(...xs) - NODE_W / 2 - 24, right = Math.max(...xs) + NODE_W / 2 + 24;
+  const top = Math.min(...ys) - 60, bottom = Math.max(...ys) + 60, legend = upright ? 130 : 60;
+  const scale = Math.min(1.1, box.clientWidth / (right - left), (box.clientHeight - legend) / (bottom - top));
+  network.moveTo({ position: { x: (left + right) / 2, y: (top + bottom) / 2 + legend / 2 / scale }, scale, animation: motion(animate) });
+}
+function zoom(by) {
+      if (network) network.moveTo({ scale: Math.min(2.5, Math.max(0.15, network.getScale() * by)), animation: motion() });
+    }
+    $('zoom-in').addEventListener('click', () => zoom(1.25));
+    $('zoom-out').addEventListener('click', () => zoom(0.8));
+    $('zoom-fit').addEventListener('click', () => fit());
+
+    /* ---------- details panel ---------- */
 
     function showDetails(node) {
-      document.getElementById('details-hint').style.display = 'none';
-      document.getElementById('details-content').style.display = 'block';
-
-      const colors = { decision: '4285f4', evidence: '246e42', assumption: '8a5d06' };
-      const badge = document.getElementById('detail-badge');
-      badge.style.setProperty('--c', '#' + (colors[node.type] || '566173'));
-      badge.textContent = node.type.toUpperCase();
-
-      document.getElementById('detail-title').textContent = node.data.title || node.label;
-      document.getElementById('detail-desc').textContent =
-        node.data.description || node.data.purpose || '(no description)';
-
+      selected = node ? node.id : null;
+      if (network) network.redraw();
+      if (!node) {
+        $('details-content').innerHTML = DPA.empty('ti-click', wanted ? 'Click a node to see its details.' : 'Details of the selected node show here.');
+        return;
+      }
+      const d = node.data, id = encodeURIComponent(wanted);
       const fields = {
-        decision: [['Status', 'status'], ['Proposed by', 'proposed_by'], ['Decision date', 'decision_date'], ['Purpose', 'purpose']],
-        evidence: [['Type', 'type'], ['Source', 'source'], ['Created', 'created_at']],
-        assumption: [['Status', 'status'], ['Review date', 'review_date'], ['Created', 'created_at']]
-      };
-      const dateKeys = new Set(['decision_date', 'review_date', 'created_at', 'updated_at']);
-      const tbody = document.getElementById('detail-fields');
-      tbody.innerHTML = '';
-      (fields[node.type] || []).forEach(([label, key]) => {
-        const raw = node.data[key];
-        if (!raw) return;
-        let val = String(raw);
-        if (dateKeys.has(key)) val = fmtDate(raw);
-        if (key === 'status') val = val.replace(/_/g, ' ');
-        tbody.innerHTML += `<tr><td>${esc(label)}</td><td>${esc(val)}</td></tr>`;
-      });
+        decision: [['Proposed by', d.proposed_by], ['Decision date', day(d.decision_date)], ['Importance', (DPA.LEVELS[d.importance] || [d.importance])[0]], ['Purpose', d.purpose]],
+        evidence: [['Type', d.type && d.type.toUpperCase()], ['Source', d.source], ['File', d.original_filename], ['Added', day(d.created_at)]],
+        assumption: [['Review date', day(d.review_date)], ['Added', day(d.created_at)]],
+      }[node.type] || [];
+      const link = {
+        decision: [`/decision?decision=${id}`, 'Open decision'], evidence: [`/intake?decision=${id}#evidence`, 'Open evidence'], assumption: [`/assumptions?decision=${id}`, 'Open assumptions'],
+      }[node.type];
+      const state = d.stored_filename ? DPA.INTEGRITY[d.integrity_status] || DPA.INTEGRITY.unverified : null;
+      const color = { decision: 'var(--accent-deep)', evidence: 'var(--info)', assumption: 'var(--warn)' }[node.type];
+      $('details-content').innerHTML = `<div class="meta" style="margin:0 0 12px">${badge((KIND[node.type] || {}).name || node.type, color)}
+          ${node.type !== 'evidence' && d.status ? statusBadge(d.status) : ''}${state ? badge(state.label, state.color, state.icon) : ''}</div>
+        <h3 style="font-size:17px;overflow-wrap:anywhere">${esc(d.title || node.label)}</h3>
+        <p class="muted" style="margin:8px 0 18px;overflow-wrap:anywhere">${esc(d.description || 'No description.')}</p>
+        <dl class="fields" style="grid-template-columns:105px minmax(0,1fr)">${fields.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        ${link ? `<div class="row-btns"><a class="btn small" href="${link[0]}">${link[1]} <i class="ti ti-arrow-right" aria-hidden="true"></i></a></div>` : ''}`;
     }
 
-    function hideDetails() {
-      document.getElementById('details-hint').style.display = 'block';
-      document.getElementById('details-content').style.display = 'none';
-    }
+    /* ---------- finding and hiding nodes ---------- */
 
-    document.getElementById('decisions-list').addEventListener('click', event => {
-      const item = event.target.closest('[data-id]');
-      if (item) selectDecision(item.dataset.id);
+    $('find-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = $('find').value.trim().toLowerCase();
+      if (!text || !network) return;
+      const hits = Object.values(nodeMap).filter((n) => !hiddenKinds.has(n.type) && `${n.label} ${n.data.description || ''}`.toLowerCase().includes(text));
+      $('find-msg').textContent = hits.length ? `${hits.length} match${hits.length === 1 ? '' : 'es'}` : 'No match';
+      if (!hits.length) return;
+      const next = hits[(hits.findIndex((n) => n.id === selected) + 1) % hits.length];  // Enter again goes to the next match
+      showDetails(next);
+      network.focus(next.id, { scale: Math.max(network.getScale(), 0.9), animation: motion() });
     });
-    document.getElementById('decision-select').addEventListener('change', event => {
-      selectDecision(event.target.value);
+    $('find').addEventListener('input', () => ($('find-msg').textContent = ''));
+    document.querySelector('.graph-tools').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-kind]');
+      if (!btn) return;
+      const kind = btn.dataset.kind, hide = !hiddenKinds.has(kind);
+      if (hide) hiddenKinds.add(kind); else hiddenKinds.delete(kind);
+      btn.setAttribute('aria-pressed', !hide);
+      if (network) visNodes.update(Object.values(nodeMap).filter((n) => n.type === kind).map((n) => ({ id: n.id, hidden: hide })));
     });
 
+    $('picks').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-id]');
+      if (btn) selectDecision(btn.dataset.id);
+    });
+    $('decision-select').addEventListener('change', (e) => selectDecision(e.target.value));
+
+    showOverlay(DPA.empty('ti-hierarchy-2', 'Choose a decision to see its graph.'));
+    showDetails(null);
     loadDecisions();
   </script>
 </body>

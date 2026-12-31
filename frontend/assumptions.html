@@ -2,523 +2,199 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>
-        // Not logged in? Go to the login page first.
-        if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
-    </script>
-    <title>Assumption Capture — Decision Provenance Agent</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
-    <style>
-        [hidden] {
-            display: none !important;
-        }
-
-        :root {
-            --bg: #e4e8ee;
-            --shadow-dark: #c3c9d2;
-            --shadow-light: #ffffff;
-            --text: #2b3546;
-            --muted: #566173;
-            --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
-            --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
-            --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
-            --ok: #246e42;
-            --warn: #8a5d06;
-            --err: #a62d39;
-            --tab-1: #8a5d06;
-            --tab-2: #2f5a99;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            background: var(--bg);
-            color: var(--text);
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            font-size: 15px;
-            line-height: 1.5;
-        }
-
-        :focus-visible {
-            outline: 2px solid var(--tab-2);
-            outline-offset: 3px;
-        }
-
-        header {
-            max-width: 1180px;
-            margin: 0 auto;
-            padding: 28px 24px 8px;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-
-        header h1 {
-            font-size: 22px;
-            font-weight: 600;
-            margin: 0;
-            flex: 1;
-        }
-
-        .back {
-            text-decoration: none;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 14px;
-            border-radius: 12px;
-            box-shadow: var(--raised-sm);
-            color: var(--muted);
-        }
-
-        .picker {
-            max-width: 1180px;
-            margin: 16px auto 0;
-            padding: 0 24px;
-        }
-
-        .picker-inner {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 14px;
-            padding: 16px 20px;
-            border-radius: 18px;
-            box-shadow: var(--raised);
-        }
-
-        .picker label {
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .picker select {
-            flex: 1;
-            min-width: 220px;
-        }
-
-        main {
-            max-width: 1180px;
-            margin: 0 auto;
-            padding: 24px;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 28px;
-            align-items: start;
-        }
-
-        @media (max-width: 900px) {
-            main {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .card {
-            position: relative;
-            border-radius: 20px;
-            box-shadow: var(--raised);
-            padding: 24px 76px 24px 24px;
-        }
-
-        .tab {
-            position: absolute;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            width: 52px;
-            border-radius: 0 20px 20px 0;
-            display: flex;
-            justify-content: center;
-            padding-top: 16px;
-            color: #fff;
-            font-size: 18px;
-            font-weight: 600;
-        }
-
-        .card-head {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 4px;
-        }
-
-        .card-icon {
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            display: grid;
-            place-items: center;
-            box-shadow: var(--raised-sm);
-            font-size: 22px;
-        }
-
-        .card h2 {
-            font-size: 17px;
-            font-weight: 600;
-            margin: 0;
-        }
-
-        .card .hint {
-            color: var(--muted);
-            margin: 0 0 18px;
-            font-size: 14px;
-        }
-
-        .field {
-            margin-bottom: 14px;
-        }
-
-        .field>label {
-            display: block;
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--muted);
-            margin-bottom: 6px;
-        }
-
-        input[type=text],
-        input[type=date],
-        textarea,
-        select {
-            width: 100%;
-            border: none;
-            border-radius: 12px;
-            padding: 11px 14px;
-            background: var(--bg);
-            box-shadow: var(--inset);
-            color: var(--text);
-            font: inherit;
-        }
-
-        textarea {
-            resize: vertical;
-            min-height: 76px;
-        }
-
-        .btn {
-            border: none;
-            border-radius: 14px;
-            padding: 11px 20px;
-            background: var(--bg);
-            box-shadow: var(--raised-sm);
-            color: var(--tab-1);
-            font: inherit;
-            font-weight: 600;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .btn:active {
-            box-shadow: var(--inset);
-        }
-
-        .btn:disabled {
-            opacity: .5;
-            cursor: not-allowed;
-        }
-
-        .msg {
-            margin-top: 12px;
-            font-size: 14px;
-            min-height: 20px;
-        }
-
-        .msg.ok {
-            color: var(--ok);
-        }
-
-        .msg.err {
-            color: var(--err);
-        }
-
-        .badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--c);
-            box-shadow: var(--inset);
-        }
-
-        .list {
-            list-style: none;
-            margin: 0;
-            padding: 0;
-            display: grid;
-            gap: 12px;
-        }
-
-        .item {
-            padding: 12px 14px;
-            border-radius: 14px;
-            box-shadow: var(--raised-sm);
-        }
-
-        .item .title {
-            font-weight: 600;
-            overflow-wrap: anywhere;
-        }
-
-        .item .desc {
-            color: var(--muted);
-            font-size: 14px;
-            margin: 4px 0 0;
-            overflow-wrap: anywhere;
-        }
-
-        .item .meta {
-            font-size: 13px;
-            color: var(--muted);
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-            margin-top: 8px;
-        }
-
-        .empty {
-            color: var(--muted);
-            font-size: 14px;
-        }
-
-        .actions {
-            display: flex;
-            gap: 8px;
-            margin-left: auto;
-        }
-
-        .btn.small {
-            padding: 6px 10px;
-            border-radius: 10px;
-            font-size: 13px;
-            color: var(--muted);
-        }
-
-        .btn.small.danger {
-            color: var(--err);
-        }
-
-        .btn.plain {
-            color: var(--muted);
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Not logged in? Go to the login page first.
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>Assumptions — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="/assets/app.css">
 </head>
 
 <body>
+  <script src="/assets/app.js"></script>
 
-    <header>
-        <h1>Assumption capture</h1>
-        <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
-    </header>
+  <main class="page" id="page">
+    <div class="page-head">
+      <div><h1>Assumptions</h1><p>What a decision takes for granted, and when to check that it still holds.</p></div>
+    </div>
 
-    <section class="picker" aria-label="Choose a decision">
-        <div class="picker-inner">
-            <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
-            <select id="decision-select">
-                <option value="">Choose a decision…</option>
-            </select>
-            <a class="back" href="/intake"><i class="ti ti-plus" aria-hidden="true"></i> New decision</a>
-
-        </div>
+    <section class="context" aria-label="Choose a decision">
+      <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
+      <select id="decision-select"><option value="">Choose a decision…</option></select>
     </section>
 
-    <main>
-        <!-- 1. Add an assumption -->
-        <section class="card" aria-labelledby="add-title">
-            <div class="tab" style="background: var(--tab-1)" aria-hidden="true">1</div>
-            <div class="card-head">
-                <div class="card-icon" style="color: var(--tab-1)"><i class="ti ti-bulb" aria-hidden="true"></i></div>
-                <h2 id="add-title">Add an assumption</h2>
-            </div>
-            <p class="hint" id="form-hint">What are we taking for granted? Add a date to check it again.</p>
+    <div class="grid-form">
+      <!-- 1. Add an assumption -->
+      <section class="card sticky" aria-labelledby="add-title">
+        <div class="card-head"><h2 id="add-title">Add an assumption</h2></div>
+        <p class="hint" id="form-hint">What are we taking for granted? Add a date to check it again.</p>
+        <form id="assumption-form" novalidate>
+          <div class="field">
+            <label for="title">Assumption</label>
+            <input type="text" id="title" maxlength="200" placeholder="Market demand will grow by 20%" required>
+          </div>
+          <div class="field">
+            <label for="description">Supporting information <small>(optional)</small></label>
+            <textarea id="description" maxlength="2000" placeholder="Based on last year's sales report"></textarea>
+          </div>
+          <div class="field">
+            <label for="review_date">Review date</label>
+            <input type="date" id="review_date" required>
+          </div>
+          <div class="field" id="status-field" hidden>
+            <label for="status">Status</label>
+            <select id="status">
+              <option value="active">Active (still believed)</option>
+              <option value="validated">Validated (turned out true)</option>
+              <option value="invalid">Invalid (turned out false)</option>
+            </select>
+          </div>
+          <div class="row-btns">
+            <button class="btn primary" type="submit" id="save-btn" disabled><i class="ti ti-device-floppy" aria-hidden="true"></i> <span id="save-label">Save assumption</span></button>
+            <button class="btn plain" type="button" id="cancel-btn" hidden>Cancel</button>
+          </div>
+          <div class="msg" id="form-msg" role="status"></div>
+        </form>
+      </section>
 
-            <form id="assumption-form" novalidate>
-                <div class="field">
-                    <label for="title">Assumption</label>
-                    <input type="text" id="title" maxlength="200" placeholder="Market demand will grow by 20%" required>
-                </div>
-                <div class="field">
-                    <label for="description">Supporting information</label>
-                    <textarea id="description" maxlength="2000"
-                        placeholder="Based on last year's sales report"></textarea>
-                </div>
-                <div class="field">
-                    <label for="review_date">Review date</label>
-                    <input type="date" id="review_date" required>
-                </div>
-                <div class="field" id="status-field" hidden>
-                    <label for="status">Status</label>
-                    <select id="status">
-                        <option value="active">Active (still believed)</option>
-                        <option value="validated">Validated (turned out true)</option>
-                        <option value="invalid">Invalid (turned out false)</option>
-                    </select>
-                </div>
-                <button class="btn" type="submit" id="save-btn" disabled><i class="ti ti-device-floppy"
-                        aria-hidden="true"></i> <span id="save-label">Save assumption</span></button>
-                <button class="btn plain" type="button" id="cancel-btn" hidden>Cancel</button>
-                <div class="msg" id="form-msg" role="status"></div>
-            </form>
-        </section>
+      <!-- 2. Assumptions of the chosen decision -->
+      <section class="card" aria-labelledby="list-title">
+        <div class="card-head"><h2 id="list-title">Assumptions behind this decision</h2></div>
+        <p class="hint" id="list-hint"></p>
+        <ul class="tiles" id="assumption-list"></ul>
+      </section>
+    </div>
+  </main>
 
-        <!-- 2. Assumptions of the chosen decision -->
-        <section class="card" aria-labelledby="list-title">
-            <div class="tab" style="background: var(--tab-2)" aria-hidden="true">2</div>
-            <div class="card-head">
-                <div class="card-icon" style="color: var(--tab-2)"><i class="ti ti-list-check" aria-hidden="true"></i>
-                </div>
-                <h2 id="list-title">Assumptions</h2>
-            </div>
-            <p class="hint" id="list-hint">Choose a decision to see its assumptions.</p>
-            <ul class="list" id="assumption-list"></ul>
-        </section>
-    </main>
+  <script>
+    const { esc, api, day, badge, statusBadge } = DPA;
+    let currentId = '';
+    let editingId = '';   // set while editing an assumption
+    let loaded = [];      // assumptions shown in the list
+    const $ = (id) => document.getElementById(id);
 
-    <script>
-        const API = '/api';  // same server that serves this page
-        let currentId = '';
-        let editingId = '';   // set while editing an assumption
-        let loaded = [];      // assumptions shown in the list
-        const $ = (id) => document.getElementById(id);
+    function setMsg(text, ok) {
+        $('form-msg').textContent = text;
+        $('form-msg').className = 'msg ' + (ok ? 'ok' : 'err');
+    }
 
-        // Stops user text from being run as HTML
-        function esc(value) {
-            return String(value ?? '').replace(/[&<>"']/g, (c) =>
-                ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    async function loadDecisions() {
+        const { ok, body } = await api('/decisions');
+        if (!ok) { $('list-hint').textContent = body.error || 'Could not load decisions'; return; }
+        $('decision-select').innerHTML = '<option value="">Choose a decision…</option>' +
+            body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
+        // Opened with ?decision=<id>: choose it straight away
+        const wanted = new URLSearchParams(location.search).get('decision');
+        if (wanted && body.decisions.some((d) => d._id === wanted)) { $('decision-select').value = wanted; choose(wanted); }
+    }
+
+    async function loadAssumptions() {
+        const list = $('assumption-list');
+        list.innerHTML = '';
+        if (!currentId) {
+            $('list-hint').textContent = '';
+            list.innerHTML = `<li class="wide">${DPA.empty('ti-bulb', 'Choose a decision to see its assumptions.')}</li>`;
+            return;
         }
 
-        async function api(path, options) {
-            try {
-                const res = await fetch(API + path, options);
-                const body = await res.json().catch(() => ({}));
-                return { ok: res.ok, body };
-            } catch {
-                return { ok: false, body: { error: 'Cannot reach the server. Is it running?' } };
-            }
-        }
+        const { ok, body } = await api(`/decisions/${currentId}/assumptions`);
+        if (!ok) { $('list-hint').textContent = body.error || 'Could not load assumptions'; return; }
+        $('list-hint').textContent = body.count ? `${body.count} assumption(s), soonest review first.` : '';
+        if (!body.count) list.innerHTML = `<li class="wide">${DPA.empty('ti-bulb', 'No assumptions yet. Add the first one.')}</li>`;
 
-        function setMsg(text, ok) {
-            $('form-msg').textContent = text;
-            $('form-msg').className = 'msg ' + (ok ? 'ok' : 'err');
-        }
-
-        async function loadDecisions() {
-            const { ok, body } = await api('/decisions');
-            if (!ok) { $('list-hint').textContent = body.error || 'Could not load decisions'; return; }
-            $('decision-select').innerHTML = '<option value="">Choose a decision…</option>' +
-                body.decisions.map((d) => `<option value="${esc(d._id)}">${esc(d.title)}</option>`).join('');
-        }
-
-        async function loadAssumptions() {
-            const list = $('assumption-list');
-            list.innerHTML = '';
-            if (!currentId) { $('list-hint').textContent = 'Choose a decision to see its assumptions.'; return; }
-
-            const { ok, body } = await api(`/decisions/${currentId}/assumptions`);
-            if (!ok) { $('list-hint').textContent = body.error || 'Could not load assumptions'; return; }
-            $('list-hint').textContent = body.count ? `${body.count} assumption(s), soonest review first.` : 'No assumptions yet. Add the first one.';
-
-            loaded = body.assumptions;
-            list.innerHTML = body.assumptions.map((a) => {
-                const due = a.review_due
-                    ? '<span class="badge" style="--c:var(--err)"><i class="ti ti-alarm" aria-hidden="true"></i>Review due</span>'
-                    : '<span class="badge" style="--c:var(--ok)"><i class="ti ti-calendar" aria-hidden="true"></i>Upcoming</span>';
-                return `<li class="item">
+        loaded = body.assumptions;
+        if (body.count) list.innerHTML = body.assumptions.map((a) => {
+            const days = Math.round((new Date(a.review_date.slice(0, 10)) - new Date(new Date().toISOString().slice(0, 10))) / 86400000);
+            const due = a.review_due ? badge('Review due', 'var(--err)', 'ti-alarm')
+                : days <= 7 ? badge(`Review in ${days} day${days === 1 ? '' : 's'}`, 'var(--warn)', 'ti-clock')
+                    : badge('Upcoming', 'var(--ok)', 'ti-calendar');
+            return `<li class="item">
       <div class="title">${esc(a.title)}</div>
       ${a.description ? `<p class="desc">${esc(a.description)}</p>` : ''}
-      <div class="meta">
-        ${due}
-        <span>Review on ${esc(a.review_date.slice(0, 10))}</span>
-        <span class="badge" style="--c:var(--muted)">${esc(a.status)}</span>
+      <div class="meta">${statusBadge(a.status)}${due}</div>
+      <div class="foot">
+        <span class="small"><i class="ti ti-calendar" aria-hidden="true"></i> Review by <b>${esc(day(a.review_date))}</b></span>
         <span class="actions">
           <button class="btn small" type="button" data-edit="${esc(a._id)}"><i class="ti ti-pencil" aria-hidden="true"></i> Edit</button>
-          <button class="btn small danger" type="button" data-delete="${esc(a._id)}"><i class="ti ti-trash" aria-hidden="true"></i> Delete</button>
+          <button class="btn small danger" type="button" data-delete="${esc(a._id)}" aria-label="Delete ${esc(a.title)}"><i class="ti ti-trash" aria-hidden="true"></i></button>
         </span>
       </div>
     </li>`;
-            }).join('');
-        }
+        }).join('');
+    }
 
-        // Switch the left form between "add" and "edit" mode
-        function setEditing(a) {
-            editingId = a ? a._id : '';
-            $('title').value = a ? a.title : '';
-            $('description').value = a ? (a.description || '') : '';
-            $('review_date').value = a ? a.review_date.slice(0, 10) : '';
-            $('status').value = a ? a.status : 'active';
-            $('status-field').hidden = !a;
-            $('cancel-btn').hidden = !a;
-            $('add-title').textContent = a ? 'Edit assumption' : 'Add an assumption';
-            $('save-label').textContent = a ? 'Update assumption' : 'Save assumption';
-        }
+    // Switch the left form between "add" and "edit" mode
+    function setEditing(a) {
+        editingId = a ? a._id : '';
+        $('title').value = a ? a.title : '';
+        $('description').value = a ? (a.description || '') : '';
+        $('review_date').value = a ? a.review_date.slice(0, 10) : '';
+        $('status').value = a ? a.status : 'active';
+        $('status-field').hidden = !a;
+        $('cancel-btn').hidden = !a;
+        $('add-title').textContent = a ? 'Edit assumption' : 'Add an assumption';
+        $('save-label').textContent = a ? 'Update assumption' : 'Save assumption';
+    }
 
-        $('cancel-btn').addEventListener('click', () => { setEditing(null); setMsg('', true); });
+    $('cancel-btn').addEventListener('click', () => { setEditing(null); setMsg('', true); });
 
-        // One click handler for every Edit and Delete button in the list
-        $('assumption-list').addEventListener('click', async (e) => {
-            const editBtn = e.target.closest('[data-edit]');
-            const deleteBtn = e.target.closest('[data-delete]');
-            if (editBtn) {
-                setEditing(loaded.find((a) => a._id === editBtn.dataset.edit));
-                setMsg('', true);
-                $('title').focus();
-            }
-            if (deleteBtn && confirm('Delete this assumption?')) {
-                const { ok, body } = await api(`/assumptions/${deleteBtn.dataset.delete}`, { method: 'DELETE' });
-                if (deleteBtn.dataset.delete === editingId) setEditing(null);
-                setMsg(ok ? 'Assumption deleted.' : (body.error || 'Could not delete'), ok);
-                loadAssumptions();
-            }
-        });
-
-        $('decision-select').addEventListener('change', (e) => {
-            currentId = e.target.value;
-            $('save-btn').disabled = !currentId;
-            setEditing(null);
+    // One click handler for every Edit and Delete button in the list
+    $('assumption-list').addEventListener('click', async (e) => {
+        const editBtn = e.target.closest('[data-edit]');
+        const deleteBtn = e.target.closest('[data-delete]');
+        if (editBtn) {
+            setEditing(loaded.find((a) => a._id === editBtn.dataset.edit));
             setMsg('', true);
+            $('title').focus();
+        }
+        if (deleteBtn && await DPA.confirm('Delete this assumption?', 'It is removed from the decision and its graph.')) {
+            const { ok, body } = await api(`/assumptions/${deleteBtn.dataset.delete}`, { method: 'DELETE' });
+            if (deleteBtn.dataset.delete === editingId) setEditing(null);
+            setMsg(ok ? 'Assumption deleted.' : (body.error || 'Could not delete'), ok);
             loadAssumptions();
-        });
+        }
+    });
 
-        $('assumption-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const fields = {
-                title: $('title').value,
-                description: $('description').value,
-                review_date: $('review_date').value,
-            };
-            // Editing: PUT to /assumptions/<id>. Adding: POST to /assumptions.
-            const { ok, body } = editingId
-                ? await api(`/assumptions/${editingId}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ...fields, status: $('status').value }),
-                })
-                : await api('/assumptions', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ...fields, decision_id: currentId }),
-                });
-            if (!ok) { setMsg(body.error || 'Could not save', false); return; }
-            setMsg(editingId ? 'Assumption updated.' : 'Assumption saved.', true);
-            setEditing(null);
-            loadAssumptions();
-        });
+    function choose(id) {
+        currentId = id;
+        DPA.decisionChanged(id);
+        $('save-btn').disabled = !currentId;
+        setEditing(null);
+        setMsg('', true);
+        loadAssumptions();
+    }
+    $('decision-select').addEventListener('change', (e) => choose(e.target.value));
 
-        $('review_date').min = new Date().toISOString().slice(0, 10);  // no past dates in the picker
-        loadDecisions();
-    </script>
+    $('assumption-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fields = {
+            title: $('title').value,
+            description: $('description').value,
+            review_date: $('review_date').value,
+        };
+        // Editing: PUT to /assumptions/<id>. Adding: POST to /assumptions.
+        const { ok, body } = editingId
+            ? await api(`/assumptions/${editingId}`, {
+                method: 'PUT',
+                body: JSON.stringify({ ...fields, status: $('status').value }),
+            })
+            : await api('/assumptions', {
+                method: 'POST',
+                body: JSON.stringify({ ...fields, decision_id: currentId }),
+            });
+        if (!ok) { setMsg(body.error || 'Could not save', false); return; }
+        setMsg(editingId ? 'Assumption updated.' : 'Assumption saved.', true);
+        setEditing(null);
+        loadAssumptions();
+    });
+
+    $('review_date').min = new Date().toISOString().slice(0, 10);  // no past dates in the picker
+    loadAssumptions();
+    loadDecisions();
+  </script>
 </body>
 
 </html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Not logged in? Go to the login page first.
+    if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
+  </script>
+  <title>Decision details — Decision Provenance Agent</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+
+<body>
+  <script src="/assets/app.js"></script>
+
+  <main class="page" id="page">
+    <div class="page-head">
+      <div><p><a href="/decisions">All decisions</a></p><h1 id="title">Decision</h1><div class="meta" id="badges"></div></div>
+      <div class="page-actions" id="links"></div>
+    </div>
+
+    <div id="problem"></div>
+    <div id="details" hidden>
+      <div class="tabs" role="tablist" aria-label="Decision sections">
+        <button role="tab" type="button" data-tab="overview"><i class="ti ti-file-description" aria-hidden="true"></i> Overview</button>
+        <button role="tab" type="button" data-tab="evidence"><i class="ti ti-paperclip" aria-hidden="true"></i> Evidence</button>
+        <button role="tab" type="button" data-tab="assumptions"><i class="ti ti-bulb" aria-hidden="true"></i> Assumptions</button>
+        <button role="tab" type="button" data-tab="risks"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Risks</button>
+        <button role="tab" type="button" data-tab="approvals"><i class="ti ti-shield-check" aria-hidden="true"></i> Approvals</button>
+        <button role="tab" type="button" data-tab="tasks"><i class="ti ti-checklist" aria-hidden="true"></i> Tasks</button>
+        <button role="tab" type="button" data-tab="transcripts"><i class="ti ti-microphone-2" aria-hidden="true"></i> Transcripts</button>
+        <button role="tab" type="button" data-tab="history"><i class="ti ti-timeline" aria-hidden="true"></i> History</button>
+      </div>
+
+      <div data-panel="overview" class="grid-side"></div>
+      <div data-panel="evidence" class="card"></div>
+      <div data-panel="assumptions" class="card"></div>
+      <div data-panel="risks" class="stack"></div>
+      <div data-panel="approvals" class="stack"></div>
+      <div data-panel="tasks" class="card"></div>
+      <div data-panel="transcripts" class="card"></div>
+      <div data-panel="history" class="card"></div>
+    </div>
+  </main>
+
+  <script>
+    const { me, esc, api, day, time, badge, statusBadge, LEVELS } = DPA;
+    const $ = (id) => document.getElementById(id);
+    const id = new URLSearchParams(location.search).get('decision') || '';
+    const q = `?decision=${encodeURIComponent(id)}`;
+    const get = (path) => api(`/decisions/${encodeURIComponent(id)}${path}`);
+    let decision, chain;
+
+    function cardHead(title, href, link) {
+      return `<div class="card-head" style="margin-bottom:16px"><h2>${title}</h2>${href ? `<a class="btn small" href="${href}">${link} <i class="ti ti-arrow-right" aria-hidden="true"></i></a>` : ''}</div>`;
+    }
+    const failed = (body) => DPA.empty('ti-alert-circle', esc(body.error || 'Could not load this section.'));
+    const tiles = (html) => `<ul class="tiles">${html}</ul>`;
+
+    const LOAD = {
+      async overview() {
+        const editable = ['draft', 'changes_requested'].includes(decision.status);
+        const ready = editable ? await get('/readiness') : null;
+        const row = (name, value) => (value ? `<dt>${name}</dt><dd>${value}</dd>` : '');
+        const line = (text, good) => `<li><div class="line" style="--c:${good ? 'var(--ok)' : 'var(--err)'}"><i class="ti ${good ? 'ti-circle-check' : 'ti-circle-x'}" aria-hidden="true"></i> ${esc(text)}</div></li>`;
+        return `<div class="stack">
+            <section class="card"><h2 style="margin-bottom:10px">What is being decided</h2><p class="lede">${esc(decision.description || 'No description recorded.')}</p></section>
+            <section class="card">${cardHead('Why this decision was made', '/why' + q, 'Full explanation')}<p class="lede">${esc(decision.purpose || 'No purpose recorded.')}</p></section>
+            <section class="card"><h2 style="margin-bottom:16px">Facts</h2><dl class="fields">
+              ${row('Proposed by', esc(decision.proposed_by))}${row('Decision date', esc(day(decision.decision_date)))}
+              ${row('Importance', LEVELS[decision.importance] ? badge(...LEVELS[decision.importance]) : '')}
+              ${row('Logged', esc(time(decision.created_at)))}${row('Last changed', esc(time(decision.updated_at)))}
+              ${row('Implemented', decision.implemented_at ? `${esc(time(decision.implemented_at))}${decision.implemented_by_name ? ' by ' + esc(decision.implemented_by_name) : ''}` : '')}</dl></section>
+          </div>
+          <div class="stack">
+            <section class="card">${cardHead('Approval progress')}${DPA.approvalSteps(chain)}</section>
+            ${ready && ready.ok ? `<section class="card"><h2 style="margin-bottom:14px">${ready.body.ready ? 'Ready to submit' : 'Before it can be submitted'}</h2><ul class="check-list">
+              ${ready.body.ready ? line('Everything needed for approval is in place', true) : ready.body.missing.map((m) => line(m, false)).join('')}</ul></section>` : ''}
+          </div>`;
+      },
+
+      async evidence() {
+        const { ok, body } = await get('/evidence');
+        if (!ok) return failed(body);
+        const head = cardHead('Supporting evidence', `/intake${q}#evidence`, 'Manage evidence');
+        if (!body.count) return head + DPA.empty('ti-paperclip', 'No evidence is attached to this decision yet.');
+        return head + tiles(body.evidence.map((ev) => {
+          const state = ev.stored_filename ? DPA.INTEGRITY[ev.integrity_status] || DPA.INTEGRITY.unverified : null;
+          const facts = ev.key_facts || [];
+          return `<li class="item"><div class="file"><span class="file-icon"><i class="ti ${DPA.FILE_ICONS[ev.type] || 'ti-file-description'}" aria-hidden="true"></i></span>
+              <div class="body"><div class="title">${esc(ev.title)}</div><div class="small muted">${esc((ev.type || 'evidence').toUpperCase())} · ${esc(day(ev.created_at))}</div></div></div>
+            ${ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ''}
+            <div class="meta">${state ? badge(state.label, state.color, state.icon) : ''}${ev.relevance && ev.relevance.status === 'possibly_unrelated' ? badge('Possibly unrelated', 'var(--warn)', 'ti-help-circle') : ''}</div>
+            ${facts.length ? `<details class="reading"><summary>Key facts (${facts.length})</summary><ul>${facts.map((f) => `<li>${esc(f.label)}: <strong>${esc(f.value)}</strong> <span class="muted">page ${esc(f.page)}</span></li>`).join('')}</ul></details>` : ''}
+            ${ev.original_sha256 ? `<details class="reading"><summary>SHA-256 fingerprint</summary><p class="mono">${esc(ev.original_sha256)}</p></details>` : ''}
+            ${ev.stored_filename ? `<div class="foot"><a class="btn small" href="/api/evidence/${esc(ev._id)}/file" target="_blank" rel="noopener"><i class="ti ti-eye" aria-hidden="true"></i> Open file</a></div>` : ''}</li>`;
+        }).join(''));
+      },
+
+      async assumptions() {
+        const { ok, body } = await get('/assumptions');
+        if (!ok) return failed(body);
+        const head = cardHead('Assumptions', '/assumptions' + q, 'Manage assumptions');
+        if (!body.count) return head + DPA.empty('ti-bulb', 'No assumptions are recorded for this decision yet.');
+        return head + tiles(body.assumptions.map((a) => `<li class="item"><div class="title">${esc(a.title)}</div>
+          ${a.description ? `<p class="desc">${esc(a.description)}</p>` : ''}
+          <div class="foot">${statusBadge(a.status)}${a.review_due ? badge('Review due', 'var(--err)', 'ti-alarm') : ''}<span class="small muted">Review by ${esc(day(a.review_date))}</span></div></li>`).join(''));
+      },
+
+      async risks() {
+        const { ok, body } = await get('/monitoring');
+        const notes = decision.risk_notes || [];
+        const risks = ok ? body.items.filter((i) => i.type === 'risk') : [];
+        return `<section class="card">${cardHead('Risk notes', `/intake${q}#notes`, 'Manage risk notes')}
+            ${notes.length ? tiles(notes.map((n) => `<li class="item">${badge(`${(LEVELS[n.severity] || [n.severity])[0]} severity`, (LEVELS[n.severity] || [])[1], 'ti-alert-triangle')}<p class="desc" style="color:var(--text)">${esc(n.text)}</p></li>`).join(''))
+              : DPA.empty('ti-notes', 'No risk notes are saved. At least one is needed before approval.')}</section>
+          <section class="card">${cardHead('Monitored risks', '/review' + q, 'Review and monitoring')}
+            ${!ok ? failed(body) : risks.length ? tiles(risks.map((r) => `<li class="item"><div class="title">${esc(r.title)}</div>${r.description ? `<p class="desc">${esc(r.description)}</p>` : ''}
+              <div class="meta">${DPA.levelBars('Likelihood', r.likelihood)}${DPA.levelBars('Impact', r.impact)}</div>
+              <div class="foot">${statusBadge(r.status)}${r.review_state === 'overdue' ? badge('Review overdue', 'var(--err)', 'ti-alarm') : ''}<span class="small muted">Review by ${esc(day(r.review_date))}</span></div></li>`).join(''))
+              : DPA.empty('ti-radar', 'No risks are being monitored for this decision.')}</section>`;
+      },
+
+      async approvals() {
+        const { ok, body } = await get('/signoffs');
+        return `<section class="card">${cardHead('Approval chain', '/approvals' + q, 'Open approvals')}${DPA.approvalSteps(chain)}</section>
+          <section class="card">${cardHead('Sign-off log')}
+            ${ok && body.evidence_changed_after_approval ? '<p class="notice bad"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Evidence changed after this decision was approved.</p>' : ''}
+            ${!ok ? failed(body) : body.count ? tiles(DPA.signoffTiles(body.signoffs)) : DPA.empty('ti-signature', 'No one has signed off on this decision yet.')}</section>`;
+      },
+
+      async tasks() {
+        const { ok, body } = await get('/tasks');
+        if (!ok) return failed(body);
+        const head = cardHead('Tasks', '/tasks' + q, 'Manage tasks');
+        if (!body.count) return head + DPA.empty('ti-checklist', 'No tasks have been created for this decision yet.');
+        return head + tiles(body.tasks.map((t) => `<li class="item"><div class="title">${esc(t.title)}</div>${t.details ? `<p class="desc">${esc(t.details)}</p>` : ''}
+          <div class="meta"><span><i class="ti ti-user" aria-hidden="true"></i> ${esc(t.assigned_to)}</span><span><i class="ti ti-calendar" aria-hidden="true"></i> Due ${esc(day(t.deadline))}</span></div>
+          <div class="foot">${statusBadge(t.status)}${t.overdue ? badge('Overdue', 'var(--err)', 'ti-alarm') : ''}</div></li>`).join(''));
+      },
+
+      async transcripts() {
+        const { ok, body } = await get('/transcripts');
+        if (!ok) return failed(body);
+        const head = cardHead('Meeting transcripts', '/meetings' + q, 'Manage transcripts');
+        if (!body.count) return head + DPA.empty('ti-microphone-2', 'No meeting transcripts are linked to this decision yet.');
+        return head + tiles(body.transcripts.map((t) => `<li class="item"><div class="title">${esc(t.title)}</div>
+          <div class="meta">${t.meeting_date ? `<span><i class="ti ti-calendar" aria-hidden="true"></i> ${esc(day(t.meeting_date))}</span>` : ''}${t.review_status === 'reviewed' ? badge('Human-reviewed', 'var(--ok)', 'ti-user-check') : ''}</div>
+          <div class="foot"><a class="btn small" href="/meetings${q}&amp;meeting=${esc(t._id)}">Read transcript</a></div></li>`).join(''));
+      },
+
+      async history() {
+        const { ok, body } = await get('/timeline');
+        if (!ok) return failed(body);
+        return cardHead('Decision history', '/timeline' + q, 'Full history') + (body.history_note ? `<p class="notice">${esc(body.history_note)}</p>` : '') +
+          (body.count ? `<ol class="timeline">${[...body.events].reverse().map((e) => DPA.eventRow(e, e.metadata && e.metadata.comment ? `<div class="detail">“${esc(e.metadata.comment)}”</div>` : '')).join('')}</ol>`
+            : DPA.empty('ti-timeline', 'No activity has been recorded for this decision yet.'));
+      },
+    };
+
+    // Each tab is loaded the first time it is opened
+    const opened = new Set();
+    async function openTab(name) {
+      if (opened.has(name)) return;
+      opened.add(name);
+      const panel = document.querySelector(`[data-panel="${name}"]`);
+      panel.innerHTML = DPA.loading;
+      panel.innerHTML = await LOAD[name]();
+    }
+
+    (async () => {
+      if (!id) { location.replace('/decisions'); return; }
+      const [d, c] = await Promise.all([get(''), get('/approval-chain')]);
+      if (!d.ok || !c.ok) {
+        $('problem').innerHTML = `<div class="card">${DPA.empty('ti-alert-circle', esc(d.body.error || c.body.error || 'Could not load this decision.'), '<a class="btn" href="/decisions">Back to all decisions</a>')}</div>`;
+        return;
+      }
+      decision = d.body; chain = c.body;
+      document.title = `${decision.title} — Decision Provenance Agent`;
+      $('title').textContent = decision.title;
+      const high = chain.high_risks.length;
+      $('badges').innerHTML = statusBadge(decision.status) + (LEVELS[decision.importance] ? badge(LEVELS[decision.importance][0] + ' importance', LEVELS[decision.importance][1]) : '') +
+        (high ? badge(`${high} High-severity risk${high === 1 ? '' : 's'}`, 'var(--err)', 'ti-alert-triangle') : '') +
+        (chain.waiting_for ? `<span>Waiting for ${esc(chain.waiting_for)}</span>` : '');
+      const mine = chain.created_by === me._id && ['draft', 'changes_requested'].includes(decision.status);
+      const turn = me.role === 'approver' && chain.waiting_for_id === me._id;
+      $('links').innerHTML = `<a class="btn" href="/graph${q}"><i class="ti ti-affiliate" aria-hidden="true"></i> Decision graph</a>
+        <a class="btn" href="/why${q}"><i class="ti ti-help-circle" aria-hidden="true"></i> Why?</a>` +
+        (mine || turn ? `<a class="btn primary" href="/approvals${q}"><i class="ti ti-shield-check" aria-hidden="true"></i> ${turn ? 'Review and sign off' : 'Send for approval'}</a>` : '');
+      $('details').hidden = false;
+      DPA.tabs(openTab);
+    })();
+  </script>
+</body>
+
+</html>

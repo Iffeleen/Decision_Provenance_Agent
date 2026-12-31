@@ -5,236 +5,44 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>
+    // Not logged in? Go to the login page first.
     if (!sessionStorage.getItem('dpa_user')) location.replace('/login');
   </script>
   <title>Outcome tracking — Decision Provenance Agent</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
-  <style>
-    :root {
-      --bg: #e4e8ee;
-      --shadow-dark: #c3c9d2;
-      --shadow-light: #ffffff;
-      --text: #2b3546;
-      --muted: #566173;
-      --raised: 7px 7px 14px var(--shadow-dark), -7px -7px 14px var(--shadow-light);
-      --raised-sm: 4px 4px 8px var(--shadow-dark), -4px -4px 8px var(--shadow-light);
-      --inset: inset 4px 4px 8px var(--shadow-dark), inset -4px -4px 8px var(--shadow-light);
-      --evidence: #246e42;
-      --warn: #8a5d06;
-      --err: #a62d39;
-      --tab-1: #2f5a99;
-    }
-
-    * { box-sizing: border-box; }
-    [hidden] { display: none !important; }
-
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-size: 15px;
-      line-height: 1.5;
-      min-height: 100vh;
-    }
-
-    :focus-visible { outline: 2px solid var(--tab-1); outline-offset: 3px; }
-
-    header {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 28px 24px 8px;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    header h1 { font-size: 22px; font-weight: 600; margin: 0; flex: 1; min-width: 200px; }
-
-    .back, .btn {
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border: none;
-      border-radius: 12px;
-      background: var(--bg);
-      box-shadow: var(--raised-sm);
-      color: var(--muted);
-      font: inherit;
-      cursor: pointer;
-    }
-
-    .btn { color: var(--tab-1); font-weight: 600; }
-    .btn:active { box-shadow: var(--inset); }
-    .btn[disabled] { opacity: 0.6; cursor: default; }
-    .btn.ok { color: var(--evidence); }
-
-    .picker { max-width: 1180px; margin: 16px auto 0; padding: 0 24px; }
-
-    .picker-inner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 14px;
-      padding: 16px 20px;
-      border-radius: 18px;
-      box-shadow: var(--raised);
-    }
-
-    .picker label { font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
-    .picker select { flex: 1; min-width: 220px; }
-
-    select, input[type=text], input[type=date], textarea {
-      width: 100%;
-      border: none;
-      border-radius: 12px;
-      padding: 11px 14px;
-      background: var(--bg);
-      box-shadow: var(--inset);
-      color: var(--text);
-      font: inherit;
-    }
-
-    textarea { min-height: 84px; resize: vertical; }
-
-    #selected-summary { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
-    #action-error { color: var(--err); font-size: 13px; width: 100%; }
-
-    main { max-width: 1180px; margin: 0 auto; padding: 24px; }
-
-    .card {
-      position: relative;
-      border-radius: 20px;
-      box-shadow: var(--raised);
-      padding: 22px 24px;
-      margin-bottom: 24px;
-      min-width: 0;
-    }
-
-    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
-
-    .card-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      box-shadow: var(--raised-sm);
-      font-size: 22px;
-      flex-shrink: 0;
-      color: var(--c, var(--tab-1));
-    }
-
-    .card h2 { font-size: 17px; font-weight: 600; margin: 0; flex: 1; overflow-wrap: anywhere; }
-    .hint { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--c, var(--muted));
-      box-shadow: var(--inset);
-      white-space: nowrap;
-    }
-
-    .empty { color: var(--muted); font-size: 14px; padding: 8px 0; }
-    .empty.big { text-align: center; padding: 40px 12px; }
-    .empty.big i { font-size: 44px; color: var(--tab-1); opacity: 0.55; display: block; }
-
-    .spinner {
-      width: 34px; height: 34px; margin: 0 auto 8px;
-      border: 4px solid rgba(47, 90, 153, 0.15);
-      border-top-color: var(--tab-1);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    .notice {
-      padding: 10px 14px;
-      border-radius: 14px;
-      box-shadow: var(--inset);
-      color: var(--warn);
-      font-size: 13px;
-      margin: 0 0 14px;
-    }
-
-    .muted { color: var(--muted); }
-    .small { font-size: 12px; }
-    @media (max-width: 650px) { .card { padding: 18px 16px; } main { padding: 16px; } }
-
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
-    .toolbar .count { flex: 1; color: var(--muted); font-size: 14px; }
-
-    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 760px) { .compare { grid-template-columns: 1fr; } }
-    .panel { padding: 14px 16px; border-radius: 16px; box-shadow: var(--inset); min-width: 0; }
-    .panel-label {
-      font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
-      color: var(--muted); margin-bottom: 6px;
-    }
-    .panel-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 14px; font-size: 13px; color: var(--muted); }
-    .meta b { color: var(--text); font-weight: 600; }
-    .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
-    .verdict .label { font-weight: 600; }
-
-    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .form-grid .wide { grid-column: 1 / -1; }
-    @media (max-width: 650px) { .form-grid { grid-template-columns: 1fr; } }
-    .field label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
-    .field .help { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .field .err { font-size: 13px; color: var(--err); margin-top: 4px; }
-    .field.invalid textarea, .field.invalid select, .field.invalid input { box-shadow: inset 0 0 0 2px var(--err); }
-    .actions { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
-    .btn.primary { color: #fff; background: var(--tab-1); }
-    .msg { font-size: 13px; color: var(--err); margin-top: 12px; }
-    .msg.ok { color: var(--evidence); }
-  </style>
+  <link rel="stylesheet" href="/assets/app.css">
 </head>
-<body>
-  <header>
-    <h1>Outcome tracking</h1>
-    <a class="back" id="nav-timeline" href="/timeline"><i class="ti ti-timeline" aria-hidden="true"></i> Timeline</a>
-    <a class="back" id="nav-why" href="/why"><i class="ti ti-help-circle" aria-hidden="true"></i> Why was it made?</a>
-    <a class="back" href="/"><i class="ti ti-arrow-left" aria-hidden="true"></i> Home</a>
-  </header>
 
-  <section class="picker" aria-label="Choose a decision">
-    <div class="picker-inner">
+<body>
+  <script src="/assets/app.js"></script>
+
+  <main class="page" id="page">
+    <div class="page-head">
+      <div><h1>Outcome tracking</h1><p>Compare what an implemented decision was expected to achieve with what actually happened.</p></div>
+      <div class="page-actions"><a class="btn" id="nav-timeline" href="/timeline"><i class="ti ti-timeline" aria-hidden="true"></i> History</a><a class="btn" id="nav-why" href="/why"><i class="ti ti-help-circle" aria-hidden="true"></i> Why was it made?</a></div>
+    </div>
+
+    <section class="context" aria-label="Choose a decision">
       <label for="decision-select"><i class="ti ti-target-arrow" aria-hidden="true"></i> Decision</label>
       <select id="decision-select"><option value="">Loading decisions…</option></select>
       <div id="selected-summary" aria-live="polite"></div>
-      <button class="btn" type="button" id="record-btn" hidden><i class="ti ti-target" aria-hidden="true"></i> Record outcome</button>
+      <button class="btn small primary" type="button" id="record-btn" hidden><i class="ti ti-target" aria-hidden="true"></i> Record outcome</button>
       <div id="action-error" role="alert" hidden></div>
-    </div>
-  </section>
+    </section>
 
-  <main>
     <section class="card" id="outcome-card">
       <div class="card-head">
-        <div class="card-icon"><i class="ti ti-target" aria-hidden="true"></i></div>
-        <h2>Expected vs actual result</h2>
-        <button class="btn" type="button" id="edit-btn" hidden><i class="ti ti-edit" aria-hidden="true"></i> Edit</button>
+        <h2>Expected and actual result</h2>
+        <button class="btn small" type="button" id="edit-btn" hidden><i class="ti ti-edit" aria-hidden="true"></i> Edit</button>
       </div>
       <p class="hint" id="purpose-line" hidden></p>
       <div id="outcome-note" class="notice" hidden></div>
-      <div id="outcome-content"><div class="empty big"><i class="ti ti-target" aria-hidden="true"></i><p>Select a decision to see its outcome</p></div></div>
+      <div id="outcome-content"><div class="empty big"><i class="ti ti-target" aria-hidden="true"></i><p>Choose a decision to see its outcome.</p></div></div>
     </section>
 
     <section class="card" id="form-card" hidden aria-labelledby="form-title">
-      <div class="card-head">
-        <div class="card-icon"><i class="ti ti-clipboard-check" aria-hidden="true"></i></div>
-        <h2 id="form-title">Record outcome</h2>
-      </div>
-      <p class="hint">Compare what was expected with what actually happened. Every recording and change is kept in the decision's history.</p>
+      <div class="card-head"><h2 id="form-title">Record outcome</h2></div>
+      <p class="hint">Every recording and change is kept in the decision's history.</p>
       <form id="outcome-form" novalidate>
         <div class="form-grid">
           <div class="field wide" data-field="expected">
@@ -272,55 +80,22 @@
           </div>
         </div>
         <div class="msg" id="form-msg" role="alert" hidden></div>
-        <div class="actions">
+        <div class="row-btns">
           <button class="btn" type="button" id="cancel-btn">Cancel</button>
           <button class="btn primary" type="submit" id="save-btn"><i class="ti ti-device-floppy" aria-hidden="true"></i> Save outcome</button>
         </div>
       </form>
     </section>
-    <p id="timeline-link-wrap" hidden><a class="btn" id="timeline-link" href="/timeline"><i class="ti ti-timeline" aria-hidden="true"></i> See this decision's history</a></p>
+    <p id="timeline-link-wrap" style="margin-top: 18px" hidden><a class="btn" id="timeline-link" href="/timeline"><i class="ti ti-timeline" aria-hidden="true"></i> See this decision's history</a></p>
   </main>
 
   <script>
-    const API = '/api';
-    const RESULT_COLOR = { met: '#246e42', partly_met: '#8a5d06', not_met: '#a62d39' };
+    const { esc, api, label, badge, statusBadge, time: fmtDateTime, day: fmtDate } = DPA;
+    const RESULT_COLOR = { met: 'var(--ok)', partly_met: 'var(--warn)', not_met: 'var(--err)' };
     const RESULT_LABEL = { met: 'Met', partly_met: 'Partly met', not_met: 'Not met' };
-    const STATUS_COLOR = {
-      approved: '#246e42', implemented: '#246e42', pending: '#8a5d06', rejected: '#a62d39',
-      changes_requested: '#a62d39', draft: '#566173'
-    };
     let current = null;        // id of the selected decision
     let view = null;           // last payload from the server
     let editing = false;       // form is open for a new or existing outcome
-
-    function esc(text) {
-      const d = document.createElement('div');
-      d.appendChild(document.createTextNode(String(text ?? '')));
-      return d.innerHTML;
-    }
-    function label(s) { return String(s ?? '').replace(/_/g, ' '); }
-    function fmtDate(iso) {
-      if (!iso) return '';
-      const d = new Date(iso);
-      return isNaN(d) ? '' : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-    }
-    function fmtDateTime(iso) {
-      if (!iso) return '';
-      const d = new Date(iso);
-      return isNaN(d) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    }
-    function badge(text, color) {
-      return `<span class="badge" style="--c:${color || '#566173'}">${esc(label(text))}</span>`;
-    }
-    function statusBadge(s) { return badge(s || 'draft', STATUS_COLOR[s]); }
-
-    // Every call goes through here: a 401 means the login expired.
-    async function api(path, options) {
-      const res = await fetch(API + path, options);
-      if (res.status === 401) { sessionStorage.removeItem('dpa_user'); location.replace('/login'); }
-      const body = await res.json().catch(() => ({}));
-      return { ok: res.ok, status: res.status, body };
-    }
 
     async function loadDecisionList() {
       const sel = document.getElementById('decision-select');
@@ -396,7 +171,6 @@
       btn.disabled = true;
       const { ok, body: resp } = await api(`/decisions/${current}/outcome`, {
         method: existing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       btn.disabled = false;
@@ -416,7 +190,7 @@
       // Status summary and the record / edit buttons
       const implemented = view.decision.status === 'implemented';
       document.getElementById('selected-summary').innerHTML =
-        `${statusBadge(view.decision.status)} ${view.decision.sample ? badge('sample data', '#8a5d06') : ''}`;
+        `${statusBadge(view.decision.status)} ${view.decision.sample ? badge('Sample data', 'var(--warn)') : ''}`;
       recordBtn.hidden = !(view.can_record && !o);
       editBtn.hidden = !(view.can_record && o);
       document.getElementById('timeline-link-wrap').hidden = false;
@@ -437,11 +211,11 @@
         return;
       }
 
-      const color = RESULT_COLOR[o.result] || '#566173';
+      const color = RESULT_COLOR[o.result] || 'var(--muted)';
       const impl = view.implemented;
       content.innerHTML = `
         <div class="verdict">
-          <span class="label">Result</span>
+          <h3>Result</h3>
           <span class="badge" style="--c:${color}"><i class="ti ti-target" aria-hidden="true"></i> ${esc(RESULT_LABEL[o.result] || label(o.result))}</span>
         </div>
         <div class="compare">
@@ -466,7 +240,7 @@
     async function choose(id) {
       current = id || null;
       updateNav(current);
-      history.replaceState(null, '', current ? `/outcome?decision=${encodeURIComponent(current)}` : '/outcome');
+      DPA.decisionChanged(current);
       document.getElementById('action-error').hidden = true;
       document.getElementById('record-btn').hidden = true;
       document.getElementById('edit-btn').hidden = true;
@@ -478,7 +252,7 @@
       if (!current) {
         view = null;
         document.getElementById('selected-summary').innerHTML = '';
-        document.getElementById('outcome-content').innerHTML = '<div class="empty big"><i class="ti ti-target" aria-hidden="true"></i><p>Select a decision to see its outcome</p></div>';
+        document.getElementById('outcome-content').innerHTML = '<div class="empty big"><i class="ti ti-target" aria-hidden="true"></i><p>Choose a decision to see its outcome.</p></div>';
         return;
       }
       document.getElementById('outcome-content').innerHTML = '<div class="empty big"><div class="spinner" aria-label="Loading"></div><p>Loading…</p></div>';
